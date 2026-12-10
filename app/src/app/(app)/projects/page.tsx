@@ -145,7 +145,7 @@ export default async function ProjectsPage({ searchParams }: PageProps<"/project
       </div>
 
       {items.length === 0 ? (
-        <div className="rounded-xl border border-dashed p-10 text-center">
+        <div className="rounded-md border border-dashed p-10 text-center">
           <p className="font-medium">No projects yet</p>
           <p className="mt-1 text-sm text-muted-foreground">
             Create one under{" "}
@@ -156,7 +156,7 @@ export default async function ProjectsPage({ searchParams }: PageProps<"/project
           </p>
         </div>
       ) : rows.length === 0 ? (
-        <div className="rounded-xl border border-dashed p-10 text-center">
+        <div className="rounded-md border border-dashed p-10 text-center">
           <p className="font-medium">No project matches these filters</p>
           <p className="mt-1 text-sm text-muted-foreground">
             {items.length} in{" "}
@@ -167,7 +167,7 @@ export default async function ProjectsPage({ searchParams }: PageProps<"/project
           </p>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border">
+        <div className="overflow-x-auto rounded-md border">
           <Table>
             <TableHeader>
               <TableRow>

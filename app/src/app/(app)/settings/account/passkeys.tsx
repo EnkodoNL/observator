@@ -71,12 +71,12 @@ export function Passkeys({ passkeys }: { passkeys: PasskeyItem[] }) {
   return (
     <div className="space-y-3">
       {passkeys.length === 0 ? (
-        <div className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">
+        <div className="rounded-md border border-dashed p-6 text-sm text-muted-foreground">
           No passkeys yet. Add one to sign in with Touch ID, Windows Hello or your phone instead of a
           password.
         </div>
       ) : (
-        <ul className="divide-y rounded-xl border">
+        <ul className="divide-y rounded-md border">
           {passkeys.map((p) => (
             <li key={p.id} className="flex items-center gap-3 px-4 py-3">
               <KeyIcon className="size-4 shrink-0 text-muted-foreground" />

@@ -36,7 +36,7 @@ export function McpTokens({ tokens, endpoint }: { tokens: McpTokenItem[]; endpoi
   return (
     <div className="space-y-3">
       {tokens.length > 0 ? (
-        <ul className="divide-y rounded-xl border">
+        <ul className="divide-y rounded-md border">
           {tokens.map((t) => (
             <li key={t.id} className="flex items-center gap-3 px-4 py-3">
               <RobotIcon className="size-4 shrink-0 text-muted-foreground" />

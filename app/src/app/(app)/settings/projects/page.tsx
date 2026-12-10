@@ -34,14 +34,14 @@ export default async function ProjectsSettingsPage() {
           actions={<NewProjectDialog appUrl={appUrl} />}
         />
         {projects.length === 0 ? (
-          <div className="rounded-xl border border-dashed p-10 text-center">
+          <div className="rounded-md border border-dashed p-10 text-center">
             <p className="font-medium">No projects yet</p>
             <p className="mt-1 text-sm text-muted-foreground">
               Create one, add the snippet to its Dockerfile, and the next build shows up here.
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto rounded-xl border">
+          <div className="overflow-x-auto rounded-md border">
             <Table>
               <TableHeader>
                 <TableRow>

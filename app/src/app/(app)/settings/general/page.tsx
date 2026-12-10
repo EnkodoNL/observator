@@ -34,7 +34,7 @@ export default async function GeneralSettingsPage() {
           description="Run inside the web process. Runtime releases are checked hourly, package advisories daily."
           actions={<CheckButtons />}
         />
-        <div className="overflow-x-auto rounded-xl border">
+        <div className="overflow-x-auto rounded-md border">
           <Table>
             <TableHeader>
               <TableRow>
@@ -52,13 +52,14 @@ export default async function GeneralSettingsPage() {
                     <TableCell className="text-muted-foreground">
                       {s ? timeAgo(new Date(s.lastRun)) : "never"}
                     </TableCell>
-                    <TableCell className="max-w-md truncate">
+                    <TableCell>
                       {!s ? (
                         <span className="text-muted-foreground">waiting</span>
                       ) : s.ok ? (
                         <span className="text-ok">ok</span>
                       ) : (
-                        <span className="text-danger" title={s.error}>
+                        // Truncates inside a block: a table cell ignores max-width and grows to its content.
+                        <span className="block max-w-md truncate text-danger" title={s.error}>
                           {s.error}
                         </span>
                       )}

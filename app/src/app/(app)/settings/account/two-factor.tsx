@@ -86,7 +86,7 @@ export function TwoFactor({
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3">
+      <div className="flex flex-wrap items-center gap-3 rounded-md border px-4 py-3">
         {enabled ? (
           <ShieldCheckIcon className="size-5 text-ok" />
         ) : (

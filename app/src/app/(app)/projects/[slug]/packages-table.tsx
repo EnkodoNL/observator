@@ -4,6 +4,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/ssr";
+import { PackageName } from "@/components/package-name";
 import { SeverityBadge } from "@/components/status";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,6 +27,36 @@ export interface PackageRow {
 
 type Filter = "all" | "direct" | "dev" | "vulnerable";
 const LIMIT = 300;
+
+/** "transitive dev": in its own column, and under the name on a phone. */
+function PackageType({ row }: { row: PackageRow }) {
+  return (
+    <>
+      {row.direct ? "direct" : "transitive"}
+      {row.dev && <span className="ml-1.5 text-quiet">dev</span>}
+    </>
+  );
+}
+
+/** The version, and the newest release when this one is behind. */
+function VersionText({ row }: { row: PackageRow }) {
+  return (
+    <>
+      {row.version}
+      {row.latest && row.outdated && (
+        <span
+          className={cn(
+            "ml-2 text-xs whitespace-nowrap",
+            row.outdated === "major" ? "text-warn" : "text-muted-foreground",
+          )}
+          title={`Latest published version: ${row.latest}`}
+        >
+          → {row.latest} <span className="font-sans">{row.outdated}</span>
+        </span>
+      )}
+    </>
+  );
+}
 
 export function PackagesTable({ rows }: { rows: PackageRow[] }) {
   const [query, setQuery] = useState("");
@@ -84,14 +115,14 @@ export function PackagesTable({ rows }: { rows: PackageRow[] }) {
         </div>
       </div>
 
-      <div className="overflow-x-auto rounded-xl border">
+      <div className="overflow-x-auto rounded-md border">
         <Table>
           <TableHeader>
             <TableRow>
               <TableHead>Package</TableHead>
-              <TableHead>Version</TableHead>
-              <TableHead>Type</TableHead>
-              <TableHead className="hidden md:table-cell">Pulled in by</TableHead>
+              <TableHead className="hidden sm:table-cell">Version</TableHead>
+              <TableHead className="hidden sm:table-cell">Type</TableHead>
+              <TableHead className="hidden lg:table-cell">Pulled in by</TableHead>
               <TableHead className="text-right">Advisories</TableHead>
             </TableRow>
           </TableHeader>
@@ -105,34 +136,32 @@ export function PackagesTable({ rows }: { rows: PackageRow[] }) {
             )}
             {visible.map((r) => (
               <TableRow key={`${r.name}@${r.version}`}>
-                <TableCell className="font-mono text-[13px]">
+                <TableCell className="font-mono text-[13px] whitespace-normal">
                   <Link href={packageHref(r.name)} className="hover:underline" title="Show in all projects">
-                    {r.name}
+                    <PackageName name={r.name} />
                   </Link>
+                  {/* On a phone the version and type sit under the name, so Advisories stays in view. */}
+                  <span className="mt-0.5 block font-sans text-xs text-muted-foreground sm:hidden">
+                    <span className="font-mono">
+                      <VersionText row={r} />
+                    </span>
+                    {" · "}
+                    <PackageType row={r} />
+                  </span>
                 </TableCell>
-                <TableCell className="font-mono text-[13px]">
-                  {r.version}
-                  {r.latest && r.outdated && (
-                    <span
-                      className={cn(
-                        "ml-2 text-xs",
-                        r.outdated === "major" ? "text-warn" : "text-muted-foreground",
-                      )}
-                      title={`Latest published version: ${r.latest}`}
-                    >
-                      → {r.latest}
-                      <span className="ml-1 rounded bg-muted px-1 py-0.5 font-sans text-[10px] tracking-wide uppercase">
-                        {r.outdated}
-                      </span>
+                <TableCell className="hidden font-mono text-[13px] whitespace-normal sm:table-cell">
+                  <VersionText row={r} />
+                </TableCell>
+                <TableCell className="hidden text-xs text-muted-foreground sm:table-cell">
+                  <PackageType row={r} />
+                </TableCell>
+                <TableCell className="hidden font-mono text-xs text-muted-foreground lg:table-cell">
+                  {!r.direct && (
+                    // Truncates inside a block: a table cell ignores max-width and grows to its content.
+                    <span className="block max-w-64 truncate" title={r.via.join(", ")}>
+                      {r.via.join(", ")}
                     </span>
                   )}
-                </TableCell>
-                <TableCell className="text-xs text-muted-foreground">
-                  {r.direct ? "direct" : "transitive"}
-                  {r.dev && <span className="ml-1.5 text-quiet">dev</span>}
-                </TableCell>
-                <TableCell className="hidden max-w-64 truncate font-mono text-xs text-muted-foreground md:table-cell">
-                  {r.direct ? "" : r.via.join(", ")}
                 </TableCell>
                 <TableCell className="text-right">
                   {r.severity ? (

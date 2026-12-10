@@ -157,7 +157,7 @@ export function SharedKeyList({
   if (keys.length === 0) return null;
   return (
     <>
-      <ul className="divide-y rounded-xl border">
+      <ul className="divide-y rounded-md border">
         {keys.map((k) => (
           <li key={k.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
             <KeyIcon className="size-4 shrink-0 text-muted-foreground" />
@@ -197,7 +197,7 @@ export function SharedKeyList({
       {refused.length > 0 && (
         <div className="mt-6 space-y-2">
           <h3 className="text-sm font-medium">Not recorded, last 7 days</h3>
-          <ul className="divide-y rounded-xl border">
+          <ul className="divide-y rounded-md border">
             {refused.map((r) => (
               <li key={r.ip} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 px-4 py-2.5">
                 <span className="font-mono text-[13px]">{r.ip}</span>

@@ -113,7 +113,7 @@ export function BuildsList({ builds }: { builds: BuildRecord[] }) {
     return <p className="text-sm text-muted-foreground">No builds yet.</p>;
   }
   return (
-    <ol className="divide-y rounded-xl border">
+    <ol className="divide-y rounded-md border">
       {builds.map((b, i) => {
         const date = pbDate(b.created);
         const runtimeChanges = (b.changes?.runtimes ?? []).filter((c) => c.from && c.to);

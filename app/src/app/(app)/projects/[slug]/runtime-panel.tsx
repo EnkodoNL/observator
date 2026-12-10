@@ -125,7 +125,7 @@ export function RuntimePanel({
 }) {
   if (!latest) {
     return (
-      <div className="rounded-xl border p-5 text-sm text-muted-foreground">
+      <div className="rounded-md border p-5 text-sm text-muted-foreground">
         {inventory
           ? "Nothing synced from Coolify yet, or none of its images could be read. The sync runs every hour."
           : "No build has reported yet. Add the snippet from the Setup tab and run a build."}
@@ -141,7 +141,7 @@ export function RuntimePanel({
     issues.map((i) => i.data as T).find((d) => d.runtime === name);
 
   return (
-    <div className="space-y-5 rounded-xl border p-5">
+    <div className="space-y-5 rounded-md border p-5">
       {checked.map((r) => (
         <CheckedRuntime
           key={`${r.name}@${r.version}`}

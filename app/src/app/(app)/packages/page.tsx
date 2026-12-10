@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: FSL-1.1-ALv2
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PackageName } from "@/components/package-name";
 import { SeverityBadge } from "@/components/status";
 import { buttonVariants } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -8,6 +9,16 @@ import { listPackages, PACKAGE_SCOPES, type PackageScope } from "@/lib/data/pack
 import { packageHref } from "@/lib/package-href";
 import { SearchBox } from "./search-box";
 import { requireUser } from "@/lib/auth/session";
+
+/** "7.8.5, 6.3.1 +2": the first three versions in use. */
+function VersionsInUse({ versions }: { versions: string[] }) {
+  return (
+    <>
+      {versions.slice(0, 3).join(", ")}
+      {versions.length > 3 && <span className="font-sans text-xs"> +{versions.length - 3}</span>}
+    </>
+  );
+}
 
 export const metadata: Metadata = { title: "Packages" };
 
@@ -61,7 +72,7 @@ export default async function PackagesPage({ searchParams }: PageProps<"/package
       </div>
 
       {counts.all === 0 ? (
-        <div className="rounded-xl border border-dashed p-10 text-center">
+        <div className="rounded-md border border-dashed p-10 text-center">
           <p className="font-medium">{q ? `No package matching “${q}”` : "No packages yet"}</p>
           <p className="mt-1 text-sm text-muted-foreground">
             {q
@@ -70,7 +81,7 @@ export default async function PackagesPage({ searchParams }: PageProps<"/package
           </p>
         </div>
       ) : shown.length === 0 ? (
-        <div className="rounded-xl border border-dashed p-10 text-center">
+        <div className="rounded-md border border-dashed p-10 text-center">
           <p className="font-medium">
             {scope === "vulnerable" ? "No open advisories" : "No direct dependency matches"}
           </p>
@@ -84,35 +95,41 @@ export default async function PackagesPage({ searchParams }: PageProps<"/package
         </div>
       ) : (
         <>
-          <div className="overflow-x-auto rounded-xl border">
+          <div className="overflow-x-auto rounded-md border">
             <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>Package</TableHead>
-                  <TableHead>Versions in use</TableHead>
-                  <TableHead className="text-right">Projects</TableHead>
+                  <TableHead className="hidden sm:table-cell">Versions in use</TableHead>
+                  <TableHead className="hidden text-right sm:table-cell">Projects</TableHead>
                   <TableHead className="text-right">Advisories</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {shown.map((p) => (
                   <TableRow key={p.name} className="relative">
-                    <TableCell className="font-mono text-[13px]">
+                    <TableCell className="font-mono text-[13px] whitespace-normal">
                       {/* The link covers the row, so the whole row opens the package. */}
                       <Link href={packageHref(p.name)} className="font-medium after:absolute after:inset-0">
-                        {p.name}
+                        <PackageName name={p.name} />
                       </Link>
                       {!p.direct && scope !== "direct" && (
                         <span className="ml-2 font-sans text-xs text-muted-foreground">transitive</span>
                       )}
+                      {/* On a phone the versions and project count sit under the name, so Advisories stays in view. */}
+                      <span className="mt-0.5 block font-sans text-xs text-muted-foreground sm:hidden">
+                        <span className="font-mono">
+                          <VersionsInUse versions={p.versions} />
+                        </span>
+                        {` · ${p.projects} ${p.projects === 1 ? "project" : "projects"}`}
+                      </span>
                     </TableCell>
-                    <TableCell className="font-mono text-[13px] text-muted-foreground">
-                      {p.versions.slice(0, 3).join(", ")}
-                      {p.versions.length > 3 && (
-                        <span className="font-sans text-xs"> +{p.versions.length - 3}</span>
-                      )}
+                    <TableCell className="hidden font-mono text-[13px] text-muted-foreground sm:table-cell">
+                      <VersionsInUse versions={p.versions} />
                     </TableCell>
-                    <TableCell className="text-right tabular-nums">{p.projects}</TableCell>
+                    <TableCell className="hidden text-right tabular-nums sm:table-cell">
+                      {p.projects}
+                    </TableCell>
                     <TableCell className="text-right">
                       {p.severity ? (
                         <span className="inline-flex items-center gap-1.5">

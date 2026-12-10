@@ -73,7 +73,7 @@ export function CommandPalette({ projects }: { projects: { name: string; slug: s
       <Button
         variant="outline"
         size="sm"
-        className="hidden w-48 justify-start text-muted-foreground md:inline-flex"
+        className="hidden w-48 justify-start text-muted-foreground lg:inline-flex"
         onClick={() => setOpen(true)}
       >
         <MagnifyingGlassIcon />
@@ -83,7 +83,7 @@ export function CommandPalette({ projects }: { projects: { name: string; slug: s
       <Button
         variant="ghost"
         size="icon"
-        className="md:hidden"
+        className="lg:hidden"
         aria-label="Search"
         onClick={() => setOpen(true)}
       >

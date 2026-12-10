@@ -28,9 +28,7 @@ export function TabNav({
           >
             {tab.label}
             {tab.count !== undefined && (
-              <span className="rounded-full bg-muted px-1.5 text-xs text-muted-foreground tabular-nums">
-                {tab.count}
-              </span>
+              <span className="text-xs text-muted-foreground tabular-nums">{tab.count}</span>
             )}
           </Link>
         );

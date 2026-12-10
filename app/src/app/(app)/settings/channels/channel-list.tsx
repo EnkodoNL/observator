@@ -59,7 +59,7 @@ export function ChannelList({
       </div>
 
       {channels.length === 0 ? (
-        <div className="rounded-xl border border-dashed p-10 text-center">
+        <div className="rounded-md border border-dashed p-10 text-center">
           <p className="font-medium">No channels yet</p>
           <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
             Add Slack, Telegram, e-mail or one of the others, and Observator tells you when a project needs a
@@ -67,7 +67,7 @@ export function ChannelList({
           </p>
         </div>
       ) : (
-        <ul className="divide-y rounded-xl border">
+        <ul className="divide-y rounded-md border">
           {channels.map((c) => (
             <li key={c.id} className="flex items-center gap-3 px-4 py-3">
               <Switch

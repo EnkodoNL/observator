@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowSquareOutIcon, CaretLeftIcon } from "@phosphor-icons/react/ssr";
+import { PackageName } from "@/components/package-name";
 import { SeverityBadge } from "@/components/status";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { packageDetail } from "@/lib/data/packages";
@@ -38,7 +39,9 @@ export default async function PackagePage({ params }: PageProps<"/packages/[...n
           <CaretLeftIcon className="size-4" /> Packages
         </Link>
         <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h1 className="font-display text-3xl font-bold tracking-tight break-all">{pkg.name}</h1>
+          <h1 className="font-display text-3xl font-bold tracking-tight wrap-break-word">
+            <PackageName name={pkg.name} />
+          </h1>
           {pkg.ecosystem === "npm" && (
             <a
               href={`https://www.npmjs.com/package/${pkg.name}`}
@@ -91,7 +94,7 @@ export default async function PackagePage({ params }: PageProps<"/packages/[...n
       {pkg.advisories.length > 0 && (
         <section className="space-y-3">
           <h2 className="font-medium">Advisories</h2>
-          <ul className="divide-y rounded-xl border">
+          <ul className="divide-y rounded-md border">
             {pkg.advisories.map((a) => (
               <li key={a.osvId} className={cn("space-y-1 p-4", a.ignored && "opacity-60")}>
                 <div className="flex flex-wrap items-center gap-2">
@@ -134,7 +137,7 @@ export default async function PackagePage({ params }: PageProps<"/packages/[...n
 
       <section className="space-y-3">
         <h2 className="font-medium">Where it is used</h2>
-        <div className="overflow-x-auto rounded-xl border">
+        <div className="overflow-x-auto rounded-md border">
           <Table>
             <TableHeader>
               <TableRow>
@@ -163,7 +166,7 @@ export default async function PackagePage({ params }: PageProps<"/packages/[...n
                       {outdated && (
                         <span
                           className={cn(
-                            "ml-2 rounded bg-muted px-1 py-0.5 font-sans text-[10px] tracking-wide uppercase",
+                            "ml-2 font-sans text-xs",
                             outdated === "major" ? "text-warn" : "text-muted-foreground",
                           )}
                           title={`Latest published version: ${pkg.latest}`}
@@ -176,8 +179,13 @@ export default async function PackagePage({ params }: PageProps<"/packages/[...n
                       {u.direct ? "direct" : "transitive"}
                       {u.dev && <span className="ml-1.5 text-quiet">dev</span>}
                     </TableCell>
-                    <TableCell className="hidden max-w-72 truncate font-mono text-xs text-muted-foreground md:table-cell">
-                      {u.direct ? "" : u.via.join(", ")}
+                    <TableCell className="hidden font-mono text-xs text-muted-foreground md:table-cell">
+                      {!u.direct && (
+                        // Truncates inside a block: a table cell ignores max-width and grows to its content.
+                        <span className="block max-w-72 truncate" title={u.via.join(", ")}>
+                          {u.via.join(", ")}
+                        </span>
+                      )}
                     </TableCell>
                     <TableCell className="text-right">
                       {u.severity ? (

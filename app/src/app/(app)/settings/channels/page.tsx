@@ -42,7 +42,7 @@ export default async function ChannelsPage() {
         {log.length === 0 ? (
           <p className="text-sm text-muted-foreground">Nothing sent yet.</p>
         ) : (
-          <div className="overflow-x-auto rounded-xl border">
+          <div className="overflow-x-auto rounded-md border">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -64,8 +64,9 @@ export default async function ChannelsPage() {
                         {timeAgo(created)}
                       </TableCell>
                       <TableCell className="whitespace-nowrap">{n.channelName}</TableCell>
-                      <TableCell className="max-w-sm">
-                        <span className="block truncate">
+                      <TableCell>
+                        {/* Truncates inside a block: a table cell ignores max-width and grows to its content. */}
+                        <span className="block max-w-sm truncate">
                           {(n.payload as Message | null)?.title ?? EVENT_LABEL[n.event as EventType]}
                         </span>
                         <span className="text-xs text-muted-foreground">

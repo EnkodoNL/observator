@@ -25,7 +25,7 @@ function VersionCard({ section, group }: { section: RuntimeSection; group: Versi
     <section
       id={runtimeAnchor(section.runtime, group.version)}
       className={cn(
-        "scroll-mt-20 rounded-xl border",
+        "scroll-mt-20 rounded-md border",
         security && "border-warn/40",
         eol && !security && "border-danger/30",
       )}

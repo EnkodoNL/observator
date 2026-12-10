@@ -25,7 +25,7 @@ export default async function UsersPage() {
           description="People who can sign in to this Observator."
           actions={<InviteButton days={INVITE_TTL_DAYS} />}
         />
-        <ul className="divide-y rounded-xl border">
+        <ul className="divide-y rounded-md border">
           {users.map((u) => (
             <li key={u.id} className="flex items-center gap-3 px-4 py-3">
               <div className="min-w-0 flex-1">
@@ -63,7 +63,7 @@ export default async function UsersPage() {
       {invites.length > 0 && (
         <section>
           <PageHeader title="Open invites" description="Links that have not been used yet." />
-          <ul className="divide-y rounded-xl border">
+          <ul className="divide-y rounded-md border">
             {invites.map((i) => (
               <li key={i.id} className="flex items-center gap-3 px-4 py-3">
                 <div className="min-w-0 flex-1">
