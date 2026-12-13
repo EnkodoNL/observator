@@ -58,7 +58,7 @@ describe("parseGoBinaries", () => {
     // A release binary as PocketBase publishes it: the main module has a tag.
     const pocketbase = {
       path: "/pb/pocketbase",
-      go: "1.27.4",
+      go: "1.27.5",
       main: "ganigeorgiev.com/pocketbase/pocketbase",
       version: "v0.42.3",
       modules: [{ path: "golang.org/x/net", version: "v0.20.0" }],
