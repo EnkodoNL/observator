@@ -88,9 +88,15 @@ export function updateAction(d: {
   target: string;
   os: string;
   image?: { name: string; embedded: boolean; upstream?: string };
+  /** For a line past its end of life, see RuntimeSecurityData. */
+  moveTo?: string;
 }): string {
+  // For a database or service, leaving a line is an upgrade with its own steps, not another tag.
+  if (d.image && d.moveTo)
+    return `upgrade ${d.image.name} to a supported release in Coolify, after reading its upgrade notes`;
   if (d.image) return imageAction(d.runtime, d.target, d.image);
-  return `${pinAction(d.runtime, d.target, d.os) ?? `move to ${d.target}`} and redeploy`;
+  const to = d.moveTo ?? d.target;
+  return `${pinAction(d.runtime, to, d.os) ?? `move to ${to}`} and redeploy`;
 }
 
 /** Why and where to pin, per runtime. */

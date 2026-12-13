@@ -615,8 +615,10 @@ The rules:
 
 ### Webhook format
 
-`POST` with a JSON body: `event`, `tone`, `title`, `summary`, `items[]` (`severity`, `title`,
-`detail`, `url`), `more`, `actions[]` (`label`, `url`) and `sentAt`. Headers:
+`POST` with a JSON body: `event`, `tone`, `title`, `summary`, `items[]` (`severity`, `label`,
+`title`, `detail`, `url`), `more`, `actions[]` (`label`, `url`) and `sentAt`. An item's `label`
+(`security` or `update`, on runtime releases) is what the other channels show instead of the
+severity, because Observator has no rating for those. Headers:
 `X-Observator-Event`, `X-Observator-Timestamp` and, with a secret,
 `X-Observator-Signature: sha256=<hex>`, where the hex is HMAC-SHA256 of `<timestamp>.<body>`.
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: FSL-1.1-ALv2
 import { z } from "zod";
-import { toPlainText, type Message } from "../message";
+import { itemTag, toPlainText, type Message } from "../message";
 import { request, type ChannelDriver } from "./types";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -8,7 +8,8 @@ const link = (url: string, text: string) => `<${url}|${esc(text)}>`;
 
 function blocks(msg: Message) {
   const items = msg.items.map((i) => {
-    const sev = i.severity ? `*${i.severity.toUpperCase()}* ` : "";
+    const tag = itemTag(i);
+    const sev = tag ? `*${tag}* ` : "";
     const title = i.url ? link(i.url, i.title) : `*${esc(i.title)}*`;
     return `• ${sev}${title}${i.detail ? ` ${esc(i.detail)}` : ""}`;
   });

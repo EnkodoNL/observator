@@ -14,7 +14,7 @@ import { runtimeLabel, updateAction } from "@/lib/runtimes/labels";
 import type { Severity } from "@/lib/pb/types";
 import { maxSeverity, severityRank } from "@/lib/severity";
 import { formatDate } from "@/lib/time";
-import { MAX_ITEMS, type Message, type MessageAction, type MessageItem } from "./message";
+import { MAX_ITEMS, runtimeTag, type Message, type MessageAction, type MessageItem } from "./message";
 
 export interface ProjectInfo {
   name: string;
@@ -72,9 +72,9 @@ export function renderEvents(type: IssueEvent["type"], events: IssueEvent[], ctx
       const items = events.map((e) => {
         const d = e.data as unknown as RuntimeSecurityData;
         return {
-          severity: (isSecurity(d) ? "high" : "moderate") as Severity,
+          ...runtimeTag(isSecurity(d)),
           title: name(ctx, e.projectId),
-          detail: `runs ${runtimeLabel(d.runtime)} ${d.running}; ${updateAction(d)}`,
+          detail: `runs ${runtimeLabel(d.runtime)} ${d.running}${d.moveTo ? ", past end of life" : ""}; ${updateAction(d)}`,
           url: `${ctx.appUrl}/projects/${ctx.projects.get(e.projectId)?.slug ?? ""}`,
         };
       });
@@ -82,22 +82,27 @@ export function renderEvents(type: IssueEvent["type"], events: IssueEvent[], ctx
       const security = all.some(isSecurity);
       const kind = security ? "security update" : "update";
       const runtimes = [...new Set(all.map((d) => runtimeLabel(d.runtime)))].join(" and ");
-      const targets = [...new Set(all.map((d) => d.target))];
+      // Patches to move to; a line past its end of life is left instead.
+      const targets = [...new Set(all.filter((d) => !d.moveTo).map((d) => d.target))];
       const first = all[0];
-      const why = isSecurity(first)
-        ? `${first.securityReleases.at(-1)} is a security release.`
-        : `${first.target} is the newest patch of ${first.line}.`;
+      const why = first.moveTo
+        ? `${runtimeLabel(first.runtime)} ${first.line} is past end of life, so a newer line is the fix.`
+        : isSecurity(first)
+          ? `${first.securityReleases.at(-1)} is a security release.`
+          : `${first.target} is the newest patch of ${first.line}.`;
       return {
         event: type,
         tone: security ? "high" : "moderate",
         title:
           projects.length === 1 && events.length === 1
-            ? `${prefix}${runtimeLabel(first.runtime)} ${kind} for ${name(ctx, projects[0])}: ${first.target}`
+            ? `${prefix}${runtimeLabel(first.runtime)} ${kind} for ${name(ctx, projects[0])}: ${first.moveTo ?? first.target}`
             : `${prefix}${runtimes} ${kind} for ${plural(projects.length, "project")}`,
         summary:
           projects.length === 1 && events.length === 1
             ? `${name(ctx, projects[0])} runs ${runtimeLabel(first.runtime)} ${first.running}. ${why} ${updateAction(first).replace(/^./, (c) => c.toUpperCase())}.`
-            : `A newer ${runtimes} ${security ? "security release" : "patch"} is out (${targets.join(", ")}). These projects still run an older version:`,
+            : targets.length
+              ? `A newer ${runtimes} ${security ? "security release" : "patch"} is out (${targets.join(", ")}). These projects still run an older version:`
+              : `These projects run a ${runtimes} release line past its end of life:`,
         ...cap(projects.length === 1 && events.length === 1 ? [] : items),
         actions:
           projects.length === 1
@@ -257,7 +262,7 @@ export function testMessage(appUrl: string): Message {
     summary: "If you can read this, the channel works. Real messages look like this one.",
     items: [
       {
-        severity: "high",
+        ...runtimeTag(true),
         title: "example-app",
         detail: "runs Node.js 22.11.0; pin node:22.23.4-alpine and redeploy",
       },

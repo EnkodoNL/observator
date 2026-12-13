@@ -37,15 +37,24 @@ function countBySeverity(issues: IssueRecord[]): string {
 export function describeIssues(issues: IssueRecord[], countDev: boolean): string[] {
   const open = issues.filter((i) => i.status === "open");
   const lines: string[] = [];
+  /** Release lines whose security line already says they are past their end of life. */
+  const left = new Set<string>();
   for (const security of open.filter((i) => i.kind === "runtime_security")) {
     const d = security.data as unknown as RuntimeSecurityData;
     const action = updateAction(d);
-    lines.push(
-      `${runtimeLabel(d.runtime)} ${d.securityReleases.length ? "security update" : "newer patch"} available: ${d.target}. ${action[0].toUpperCase()}${action.slice(1)}.`,
-    );
+    const sentence = `${action[0].toUpperCase()}${action.slice(1)}.`;
+    if (d.moveTo) {
+      left.add(`${d.runtime}:${d.line}`);
+      lines.push(`${runtimeLabel(d.runtime)} ${d.line} is past end of life. ${sentence}`);
+    } else {
+      lines.push(
+        `${runtimeLabel(d.runtime)} ${d.securityReleases.length ? "security update" : "newer patch"} available: ${d.target}. ${sentence}`,
+      );
+    }
   }
   for (const eol of open.filter((i) => i.kind === "runtime_eol")) {
     const d = eol.data as unknown as RuntimeEolData;
+    if (left.has(`${d.runtime}:${d.line}`)) continue;
     lines.push(
       d.phase === "eol"
         ? `${runtimeLabel(d.runtime)} ${d.line} has been end-of-life since ${d.end}. Move to a supported release line.`

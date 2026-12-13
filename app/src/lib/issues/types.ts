@@ -60,6 +60,8 @@ export interface RuntimeSecurityData {
   os: string;
   /** For a Coolify database or service: the image to change. */
   image?: ResourceImage;
+  /** Set when the line is past its end of life: the supported version to move to, instead of target. */
+  moveTo?: string;
 }
 
 /** issues.data for kind "runtime_eol". */

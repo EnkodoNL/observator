@@ -58,6 +58,16 @@ describe("slack", () => {
     expect(body.blocks[3].elements?.map((e) => e.url)).toHaveLength(2);
     expect(body.text.length).toBeLessThanOrEqual(3000);
   });
+
+  it("shows an item's label instead of its severity", async () => {
+    const calls = capture();
+    await slack.send(
+      { ...msg, items: [{ severity: "high", label: "security", title: "api" }] },
+      { webhookUrl: "https://hooks.slack.com/services/T/B/X" },
+    );
+    const body = calls[0].body as { blocks: { text?: { text: string } }[] };
+    expect(body.blocks[2].text?.text).toContain("• *SECURITY* *api*");
+  });
 });
 
 describe("telegram", () => {

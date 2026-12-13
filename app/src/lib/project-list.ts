@@ -11,11 +11,11 @@ import { effectiveLabels, hasLabels } from "@/lib/labels";
 import type { BuildRecord, IssueRecord } from "@/lib/pb/types";
 import {
   CHECKED_RUNTIMES,
-  imageAction,
   lineDescription,
   pinAdvice,
   pinLine,
   runtimeLabel,
+  updateAction,
 } from "@/lib/runtimes/labels";
 import type { Evaluator } from "@/lib/runtimes/types";
 import { getSettings } from "@/lib/settings";
@@ -53,14 +53,16 @@ export function describeRuntimes(
     const eol = issues.eol.map((i) => i.data as unknown as RuntimeEolData).find((d) => d.runtime === r.name);
     // A Coolify database or service gets a new image in Coolify instead of a Dockerfile pin.
     const image = security?.image;
+    // moveTo: the line is past its end of life, so the pin leaves it.
+    const moveTo = security?.moveTo;
     const pin = image
-      ? image.embedded
+      ? image.embedded || moveTo
         ? null
         : `${image.name}:${security!.target}`
       : security
-        ? pinLine(r.name, security.target, security.os)
+        ? pinLine(r.name, moveTo ?? security.target, security.os)
         : null;
-    const advice = image ? imageAction(r.name, security!.target, image) : pin ? pinAdvice(r.name) : null;
+    const advice = image ? updateAction(security!) : pin ? pinAdvice(r.name) : null;
     return {
       name: r.name,
       label: runtimeLabel(r.name),
@@ -72,6 +74,7 @@ export function describeRuntimes(
             target: security.target,
             // false: endoflife.date names no security release, only a newer patch.
             security: security.securityReleases.length > 0,
+            ...(moveTo ? { moveTo } : {}),
             ...(pin ? { pin } : {}),
             ...(advice ? { advice } : {}),
           }

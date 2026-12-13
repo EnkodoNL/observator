@@ -2,14 +2,14 @@
 import nodemailer, { type Transporter } from "nodemailer";
 import { z } from "zod";
 import { env, smtpConfigured } from "@/lib/env";
-import { escapeHtml, TONE_COLOR, toPlainText, type Message } from "../message";
+import { escapeHtml, itemTag, TONE_COLOR, toPlainText, type Message } from "../message";
 import { SendError, type ChannelDriver } from "./types";
 
 function html(msg: Message): string {
   const items = msg.items
     .map(
       (i) =>
-        `<li style="margin:0 0 6px">${i.severity ? `<strong style="color:${TONE_COLOR[i.severity]}">${i.severity.toUpperCase()}</strong> ` : ""}${
+        `<li style="margin:0 0 6px">${itemTag(i) ? `<strong style="color:${TONE_COLOR[i.severity ?? "unknown"]}">${itemTag(i)}</strong> ` : ""}${
           i.url
             ? `<a href="${escapeHtml(i.url)}" style="color:#111">${escapeHtml(i.title)}</a>`
             : `<strong>${escapeHtml(i.title)}</strong>`

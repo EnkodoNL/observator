@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: FSL-1.1-ALv2
 import { z } from "zod";
-import { escapeHtml, type Message, type MessageTone } from "../message";
+import { escapeHtml, itemTag, type Message, type MessageTone } from "../message";
 import { request, type ChannelDriver } from "./types";
 
 const PRIORITY: Record<MessageTone, number> = {
@@ -16,8 +16,9 @@ const PRIORITY: Record<MessageTone, number> = {
 function html(msg: Message): string {
   const lines = [escapeHtml(msg.summary)];
   for (const i of msg.items) {
+    const tag = itemTag(i);
     lines.push(
-      `• ${i.severity ? `<b>${i.severity.toUpperCase()}</b> ` : ""}${escapeHtml(i.title)}${i.detail ? `: ${escapeHtml(i.detail)}` : ""}`,
+      `• ${tag ? `<b>${tag}</b> ` : ""}${escapeHtml(i.title)}${i.detail ? `: ${escapeHtml(i.detail)}` : ""}`,
     );
   }
   if (msg.more) lines.push(`• …and ${msg.more} more`);

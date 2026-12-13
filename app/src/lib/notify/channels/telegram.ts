@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: FSL-1.1-ALv2
 import { z } from "zod";
-import { escapeHtml, type Message } from "../message";
+import { escapeHtml, itemTag, type Message } from "../message";
 import { request, SendError, type ChannelDriver } from "./types";
 
 function html(msg: Message): string {
   const lines = [`<b>${escapeHtml(msg.title)}</b>`, "", escapeHtml(msg.summary)];
   if (msg.items.length) lines.push("");
   for (const i of msg.items) {
-    const sev = i.severity ? `<b>${i.severity.toUpperCase()}</b> ` : "";
+    const tag = itemTag(i);
+    const sev = tag ? `<b>${tag}</b> ` : "";
     const title = i.url
       ? `<a href="${escapeHtml(i.url)}">${escapeHtml(i.title)}</a>`
       : `<b>${escapeHtml(i.title)}</b>`;

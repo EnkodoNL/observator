@@ -77,6 +77,8 @@ export function computeDesired(input: DesiredInput): DesiredIssue[] {
           securityReleases: ev.securityUpdate.releases,
           os: build!.os,
           ...(image ? { image } : {}),
+          // A line past its end of life is left, not patched: advice points here instead.
+          ...(ev.phase === "eol" && ev.latestSupported ? { moveTo: ev.latestSupported } : {}),
         },
       });
     }

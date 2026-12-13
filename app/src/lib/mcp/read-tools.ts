@@ -394,7 +394,7 @@ export const readTools: Record<string, Tool> = {
   runtime_overview: defineTool({
     title: "Runtime versions",
     description:
-      "All projects grouped per runtime and version. For checked runtimes (Node.js and Go): the release line, the security release to move to and the image to pin (for Go, in the stage that builds the program).",
+      "All projects grouped per runtime and version. For checked runtimes (Node.js and Go): the release line, the security release to move to and the image to pin (for Go, in the stage that builds the program). A line past its end of life has moveTo, a supported version, and the pin uses that.",
     input: z.object({}),
     run: async () => ({
       runtimes: (await runtimeOverview()).map((section) => ({
@@ -405,12 +405,15 @@ export const readTools: Record<string, Tool> = {
         targets: section.targets,
         versions: section.versions.map((g) => {
           const target = g.evaluation?.securityUpdate?.target ?? null;
+          const moveTo = g.evaluation?.phase === "eol" ? g.evaluation.latestSupported : null;
+          const to = moveTo ?? target;
           return {
             version: g.version,
             line: lineDescription(g.evaluation),
             securityUpdate: target,
+            ...(moveTo ? { moveTo } : {}),
             projects: g.projects.map((i) => {
-              const pin = target ? pinLine(section.runtime, target, i.latest?.os ?? "") : null;
+              const pin = to ? pinLine(section.runtime, to, i.latest?.os ?? "") : null;
               return {
                 slug: i.project.slug,
                 name: i.project.name,

@@ -89,9 +89,34 @@ describe("renderEvents", () => {
       "runs Node.js 22.11.0; pin node:22.23.4-alpine and redeploy",
     ]);
     expect(msg.actions).toEqual([{ label: "Runtimes overview", url: "https://obs.example.com/runtimes" }]);
+    // A runtime release has no rating, so the message does not claim one.
+    expect(toPlainText(msg)).toContain("- [SECURITY] api:");
+    expect(toMarkdown(msg)).toContain("**SECURITY** ");
+    expect(toPlainText(msg)).not.toContain("HIGH");
     const single = renderEvents("runtime.security_update", [runtimeEvent("p1")], ctx);
     expect(single.title).toBe("Node.js security update for api: 22.23.4");
     expect(single.summary).toContain("Pin node:22.23.4-alpine and redeploy.");
+  });
+
+  it("sends a line past its end of life to a supported one, not to its last patch", () => {
+    const old: IssueEvent = {
+      ...runtimeEvent("p1"),
+      data: {
+        ...runtimeEvent("p1").data,
+        running: "18.17.0",
+        target: "18.20.8",
+        line: "18",
+        moveTo: "24.24.0",
+      },
+    };
+    const single = renderEvents("runtime.security_update", [old], ctx);
+    expect(single.title).toBe("Node.js security update for api: 24.24.0");
+    expect(single.summary).toContain("Node.js 18 is past end of life, so a newer line is the fix.");
+    expect(single.summary).toContain("Pin node:24.24.0-alpine and redeploy.");
+    expect(single.summary).not.toContain("18.20.8");
+    const two = renderEvents("runtime.security_update", [old, { ...old, projectId: "p2" }], ctx);
+    expect(two.summary).toBe("These projects run a Node.js release line past its end of life:");
+    expect(toPlainText(two)).toContain("past end of life; pin node:24.24.0-alpine and redeploy");
   });
 
   it("calls a newer patch from endoflife.date an update, with the image to set in Coolify", () => {
@@ -112,6 +137,8 @@ describe("renderEvents", () => {
     const msg = renderEvents("runtime.security_update", [patch], ctx);
     expect(msg.title).toBe("MariaDB update for api: 11.8.10");
     expect(msg.tone).toBe("moderate");
+    const two = renderEvents("runtime.security_update", [patch, { ...patch, projectId: "p2" }], ctx);
+    expect(toPlainText(two)).toContain("- [UPDATE] api:");
     expect(msg.summary).toContain("11.8.10 is the newest patch of 11.8.");
     expect(msg.summary).toContain("Set the image to mariadb:11.8.10 in Coolify and restart.");
     expect(msg.summary).not.toContain("security release");

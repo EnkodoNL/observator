@@ -6,6 +6,8 @@ export type MessageTone = Severity | "info" | "ok";
 
 export interface MessageItem {
   severity?: Severity;
+  /** Shown instead of the severity where that is not a rating. */
+  label?: string;
   title: string;
   detail?: string;
   url?: string;
@@ -30,6 +32,17 @@ export interface Message {
 
 export const MAX_ITEMS = 10;
 
+/** The word in front of an item, if any. */
+export const itemTag = (item: MessageItem): string | undefined =>
+  (item.label ?? item.severity)?.toUpperCase();
+
+/**
+ * Observator has no rating for a runtime release, so it says what it is: a security release,
+ * or only a newer patch. The severity stays for colour and for webhook receivers.
+ */
+export const runtimeTag = (security: boolean): Pick<MessageItem, "severity" | "label"> =>
+  security ? { severity: "high", label: "security" } : { severity: "moderate", label: "update" };
+
 export function escapeHtml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
@@ -39,9 +52,8 @@ export function toPlainText(msg: Message): string {
   const lines = [msg.title, "", msg.summary];
   if (msg.items.length) lines.push("");
   for (const item of msg.items) {
-    lines.push(
-      `- ${item.severity ? `[${item.severity.toUpperCase()}] ` : ""}${item.title}${item.detail ? `: ${item.detail}` : ""}`,
-    );
+    const tag = itemTag(item);
+    lines.push(`- ${tag ? `[${tag}] ` : ""}${item.title}${item.detail ? `: ${item.detail}` : ""}`);
   }
   if (msg.more > 0) lines.push(`- ...and ${msg.more} more`);
   if (msg.actions.length) lines.push("", ...msg.actions.map((a) => `${a.label}: ${a.url}`));
@@ -55,7 +67,8 @@ export function toMarkdown(msg: Message, { links = true }: { links?: boolean } =
   const lines = [mdEscape(msg.summary)];
   if (msg.items.length) lines.push("");
   for (const item of msg.items) {
-    const sev = item.severity ? `**${item.severity.toUpperCase()}** ` : "";
+    const tag = itemTag(item);
+    const sev = tag ? `**${tag}** ` : "";
     const title =
       item.url && links ? `[${mdEscape(item.title)}](${item.url})` : `**${mdEscape(item.title)}**`;
     lines.push(`- ${sev}${title}${item.detail ? `: ${mdEscape(item.detail)}` : ""}`);

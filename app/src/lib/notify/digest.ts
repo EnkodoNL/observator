@@ -12,10 +12,10 @@ import {
 import { runtimeLabel } from "@/lib/runtimes/labels";
 import { kvGet, kvSet } from "@/lib/kv";
 import { adminPb, toPbDate } from "@/lib/pb/admin";
-import type { IssueRecord, Severity } from "@/lib/pb/types";
+import type { IssueRecord } from "@/lib/pb/types";
 import { getSettings } from "@/lib/settings";
 import { daysSince } from "@/lib/time";
-import { MAX_ITEMS, type Message, type MessageItem } from "./message";
+import { MAX_ITEMS, runtimeTag, type Message, type MessageItem } from "./message";
 import { enqueue } from "./publish";
 import { processQueue } from "./queue";
 import { digestDue } from "./schedule";
@@ -39,12 +39,12 @@ export async function buildDigest(now = new Date()): Promise<Message> {
   let runtimeUpdates = 0;
   for (const { project, latest, summary, lastBuildAt } of items) {
     const parts: string[] = [];
-    let severity: Severity | undefined = summary.worstSeverity ?? undefined;
+    let securityRelease = false;
     for (const issue of summary.runtimeSecurity) {
       const d = issue.data as unknown as RuntimeSecurityData;
-      parts.push(`${runtimeLabel(d.runtime)} ${d.running} → ${d.target}`);
+      parts.push(`${runtimeLabel(d.runtime)} ${d.running} → ${d.moveTo ?? d.target}`);
       runtimeUpdates++;
-      severity ??= "high";
+      securityRelease ||= d.securityReleases.length > 0;
     }
     for (const issue of summary.runtimeEol) {
       const d = issue.data as unknown as RuntimeEolData;
@@ -68,8 +68,14 @@ export async function buildDigest(now = new Date()): Promise<Message> {
       );
     if (!latest) parts.push("never reported");
     if (parts.length) {
+      // The worst advisory rates the project; without one, a runtime update says what it is.
+      const tag = summary.worstSeverity
+        ? { severity: summary.worstSeverity }
+        : summary.runtimeSecurity.length
+          ? runtimeTag(securityRelease)
+          : {};
       attention.push({
-        severity,
+        ...tag,
         title: project.name,
         detail: parts.join(" · "),
         url: `${env().APP_URL}/projects/${project.slug}`,
