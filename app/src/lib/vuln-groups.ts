@@ -20,7 +20,7 @@ export interface VulnGroup {
 }
 
 const data = (i: IssueRecord) => i.data as unknown as VulnIssueData;
-const newer = (a: string, b: string) => {
+export const newer = (a: string, b: string) => {
   const [x, y] = [semver.coerce(a), semver.coerce(b)];
   return x && y ? semver.gt(x, y) : a > b;
 };

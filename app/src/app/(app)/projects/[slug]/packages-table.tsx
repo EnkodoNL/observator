@@ -11,7 +11,6 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { packageHref } from "@/lib/package-href";
 import type { Severity } from "@/lib/pb/types";
-import { cn } from "@/lib/utils";
 
 export interface PackageRow {
   name: string;
@@ -23,6 +22,8 @@ export interface PackageRow {
   vulnCount: number;
   latest?: string;
   outdated?: "major" | "minor" | "patch" | null;
+  /** For a vulnerable one: the version that closes its advisories. */
+  fix?: string;
 }
 
 type Filter = "all" | "direct" | "dev" | "vulnerable";
@@ -38,21 +39,26 @@ function PackageType({ row }: { row: PackageRow }) {
   );
 }
 
-/** The version, and the newest release when this one is behind. */
+/**
+ * The version, then what to do: for a vulnerable one the version that fixes it. The newest release
+ * is only news otherwise, so it never reads as the advised upgrade.
+ */
 function VersionText({ row }: { row: PackageRow }) {
   return (
     <>
       {row.version}
-      {row.latest && row.outdated && (
-        <span
-          className={cn(
-            "ml-2 text-xs whitespace-nowrap",
-            row.outdated === "major" ? "text-warn" : "text-muted-foreground",
-          )}
-          title={`Latest published version: ${row.latest}`}
-        >
-          → {row.latest} <span className="font-sans">{row.outdated}</span>
+      {row.fix ? (
+        <span className="ml-2 text-xs whitespace-nowrap text-foreground">
+          <span className="font-sans">fixed in</span> {row.fix}
         </span>
+      ) : (
+        row.latest &&
+        row.outdated && (
+          <span className="ml-2 text-xs whitespace-nowrap text-muted-foreground">
+            <span className="font-sans">latest</span> {row.latest}
+            {row.outdated === "major" && <span className="font-sans"> (major)</span>}
+          </span>
+        )
       )}
     </>
   );

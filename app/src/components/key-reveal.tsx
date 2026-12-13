@@ -6,6 +6,12 @@ import { DockerfileSetup } from "@/components/dockerfile-setup";
 import { buildCommand } from "@/lib/snippet";
 
 /**
+ * A close nobody meant: Escape, or a tap beside the dialog. A dialog holding a key that is shown
+ * once ignores these.
+ */
+export const isStrayClose = (reason: string) => reason === "escape-key" || reason === "outside-press";
+
+/**
  * Shows a freshly created or rotated API key, once, with what to do with it. Without the key
  * (opened again later) the same steps show its prefix as a placeholder, marked red.
  */

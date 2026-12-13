@@ -13,7 +13,7 @@ import {
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DockerfileSetup } from "@/components/dockerfile-setup";
-import { KeyReveal } from "@/components/key-reveal";
+import { isStrayClose, KeyReveal } from "@/components/key-reveal";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -58,17 +58,19 @@ export function NewSharedKeyDialog({ appUrl }: { appUrl: string }) {
   const [split, setSplit] = useState(true);
   const [key, setKey] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const close = () => {
+    setOpen(false);
+    setKey(null);
+    setName("");
+    setSplit(true);
+  };
 
   return (
     <Dialog
       open={open}
-      onOpenChange={(o) => {
-        setOpen(o);
-        if (!o) {
-          setKey(null);
-          setName("");
-          setSplit(true);
-        }
+      onOpenChange={(o, details) => {
+        if (o) setOpen(true);
+        else if (!(key && isStrayClose(details.reason))) close();
       }}
     >
       <DialogTrigger render={<Button variant="outline" />}>
@@ -85,7 +87,7 @@ export function NewSharedKeyDialog({ appUrl }: { appUrl: string }) {
             </DialogHeader>
             <KeyReveal apiKey={key} appUrl={appUrl} shared />
             <DialogFooter>
-              <Button onClick={() => setOpen(false)}>Done</Button>
+              <Button onClick={close}>Done</Button>
             </DialogFooter>
           </>
         ) : (

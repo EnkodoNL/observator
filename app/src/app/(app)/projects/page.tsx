@@ -19,7 +19,7 @@ import { effectiveLabels } from "@/lib/labels";
 import type { Severity } from "@/lib/pb/types";
 import { primaryRuntime, runtimeLabel } from "@/lib/runtimes/labels";
 import { severityRank } from "@/lib/severity";
-import { STATUS_LABEL, type ProjectStatus } from "@/lib/status";
+import { packageCheck, STATUS_LABEL, type ProjectStatus } from "@/lib/status";
 import { timeAgo } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { SearchBox } from "../packages/search-box";
@@ -52,6 +52,9 @@ function advisoryText(counts: Partial<Record<Severity, number>>): { text: string
   if (!entries.length) return null;
   return { text: entries.map(([s, n]) => `${n} ${s}`).join(" · "), worst: entries[0][0] };
 }
+
+/** What the Advisories column says without one: "none" only when the packages were looked up. */
+const NO_ADVISORIES = { checked: "none", pending: "pending", unchecked: "not checked" } as const;
 
 export default async function ProjectsPage({ searchParams }: PageProps<"/projects">) {
   await requireUser();
@@ -89,7 +92,10 @@ export default async function ProjectsPage({ searchParams }: PageProps<"/project
                 key={k}
                 href={projectsHref({ ...filter, kind: k })}
                 scroll={false}
-                className={buttonVariants({ size: "sm", variant: k === filter.kind ? "secondary" : "ghost" })}
+                className={cn(
+                  buttonVariants({ size: "sm", variant: k === filter.kind ? "secondary" : "ghost" }),
+                  "pointer-coarse:h-11",
+                )}
                 aria-current={k === filter.kind ? "page" : undefined}
               >
                 {KIND_LABEL[k]}
@@ -109,7 +115,7 @@ export default async function ProjectsPage({ searchParams }: PageProps<"/project
                 scroll={false}
                 aria-current={on ? "page" : undefined}
                 className={cn(
-                  "rounded-sm underline-offset-[5px] outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring",
+                  "rounded-sm underline-offset-[5px] outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring pointer-coarse:py-2.5",
                   on ? "text-foreground underline decoration-primary decoration-2" : "text-muted-foreground",
                 )}
               >
@@ -128,9 +134,9 @@ export default async function ProjectsPage({ searchParams }: PageProps<"/project
                   key={l}
                   href={projectsHref({ ...filter, labels: toggle(l) })}
                   scroll={false}
-                  aria-pressed={on}
+                  aria-current={on ? "true" : undefined}
                   className={cn(
-                    "rounded-sm underline-offset-[5px] outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring",
+                    "rounded-sm underline-offset-[5px] outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring pointer-coarse:py-2.5",
                     on
                       ? "text-foreground underline decoration-primary decoration-2"
                       : "text-muted-foreground",
@@ -172,10 +178,10 @@ export default async function ProjectsPage({ searchParams }: PageProps<"/project
             <TableHeader>
               <TableRow>
                 <TableHead>Project</TableHead>
-                {/* On a phone Kind and Last step aside, so the table fits: the tabs say the kind. */}
+                {/* On a phone only the name and Advisories are columns; status and runtime go under the name. */}
                 <TableHead className="hidden sm:table-cell">Kind</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Runtime</TableHead>
+                <TableHead className="hidden sm:table-cell">Status</TableHead>
+                <TableHead className="hidden sm:table-cell">Runtime</TableHead>
                 <TableHead>Advisories</TableHead>
                 <TableHead className="hidden text-right sm:table-cell">Last</TableHead>
               </TableRow>
@@ -185,35 +191,46 @@ export default async function ProjectsPage({ searchParams }: PageProps<"/project
                 const runtime = primaryRuntime(latest?.runtimes);
                 const advisories = advisoryText(summary.vulnBySeverity);
                 const kind = kindOf(project);
+                const runtimeText = runtime ? `${runtimeLabel(runtime.name)} ${runtime.version}` : null;
                 return (
                   <TableRow key={project.id} className="relative">
-                    <TableCell>
-                      {/* The link covers the row, so the whole row opens the project. */}
+                    <TableCell className="whitespace-normal">
+                      {/* The link covers the row, so the whole row opens the project and shows focus. */}
                       <Link
                         href={`/projects/${project.slug}`}
-                        className="font-medium after:absolute after:inset-0"
+                        className="font-medium wrap-anywhere outline-none after:absolute after:inset-0 focus-visible:after:ring-3 focus-visible:after:ring-ring focus-visible:after:ring-inset"
                       >
                         {project.name}
                       </Link>
                       {project.coolifyGoneAt && (
                         <span className="ml-2 text-xs text-warn">gone from Coolify</span>
                       )}
+                      <span className="mt-0.5 block sm:hidden">
+                        <StatusBadge status={summary.status} />
+                        {runtimeText && (
+                          <span className="block font-mono text-xs text-muted-foreground">{runtimeText}</span>
+                        )}
+                      </span>
                       <LabelChips labels={effectiveLabels(project)} max={3} className="mt-1" />
                     </TableCell>
                     <TableCell className="hidden text-muted-foreground sm:table-cell">{kind}</TableCell>
-                    <TableCell>
+                    <TableCell className="hidden sm:table-cell">
                       <StatusBadge status={summary.status} />
                     </TableCell>
-                    <TableCell className="font-mono text-[13px] whitespace-nowrap">
-                      {runtime ? `${runtimeLabel(runtime.name)} ${runtime.version}` : "—"}
+                    <TableCell className="hidden font-mono text-[13px] whitespace-nowrap sm:table-cell">
+                      {runtimeText ?? <span className="font-sans text-muted-foreground">none</span>}
                     </TableCell>
                     <TableCell
                       className={cn(
-                        "text-sm whitespace-nowrap",
+                        "text-sm whitespace-normal lg:whitespace-nowrap",
                         advisories && SEVERITY_TEXT[advisories.worst],
                       )}
                     >
-                      {advisories?.text ?? <span className="text-muted-foreground">none</span>}
+                      {advisories?.text ?? (
+                        <span className="text-muted-foreground">
+                          {NO_ADVISORIES[packageCheck(project, latest)]}
+                        </span>
+                      )}
                     </TableCell>
                     <TableCell className="hidden text-right text-sm whitespace-nowrap text-muted-foreground sm:table-cell">
                       {lastBuildAt

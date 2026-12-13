@@ -4,8 +4,15 @@ import Link from "next/link";
 import { ArrowRightIcon, ShieldCheckIcon, ShieldWarningIcon, WarningIcon } from "@phosphor-icons/react/ssr";
 import { CodeBlock } from "@/components/code-block";
 import { runtimeOverview, type RuntimeSection, type VersionGroup } from "@/lib/data/runtime-overview";
-import { lineDescription, pinAdvice, pinLine, runtimeAnchor } from "@/lib/runtimes/labels";
-import { timeAgo } from "@/lib/time";
+import {
+  lineDescription,
+  pinAdvice,
+  pinHint,
+  pinSnippet,
+  runtimeAnchor,
+  SUFFIX_PLACEHOLDER,
+} from "@/lib/runtimes/labels";
+import { formatDate, timeAgo } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { requireUser } from "@/lib/auth/session";
 
@@ -16,18 +23,22 @@ function VersionCard({ section, group }: { section: RuntimeSection; group: Versi
   const security = ev?.securityUpdate;
   const eol = ev && (ev.phase === "eol" || ev.eolSoon);
   const line = lineDescription(ev);
-  const pins = security
-    ? [
-        ...new Set(group.projects.map((p) => pinLine(section.runtime, security.target, p.latest?.os ?? ""))),
-      ].filter((p): p is string => Boolean(p))
+  // Past its end of life a line is left, not patched: the pin points at a supported one.
+  const ended = ev?.phase === "eol";
+  const target = ended ? ev.latestSupported : security?.target;
+  const pins = target
+    ? [...new Set(group.projects.map((p) => pinSnippet(section.runtime, target, p.latest?.os ?? "")))].filter(
+        (p): p is string => Boolean(p),
+      )
     : [];
+  const hint = pinHint(section.runtime);
   return (
     <section
       id={runtimeAnchor(section.runtime, group.version)}
       className={cn(
         "scroll-mt-20 rounded-md border",
-        security && "border-warn/40",
-        eol && !security && "border-danger/30",
+        security && !ended && "border-warn/40",
+        (ended || (eol && !security)) && "border-danger/30",
       )}
     >
       <header className="flex flex-wrap items-start justify-between gap-4 border-b p-4">
@@ -40,6 +51,16 @@ function VersionCard({ section, group }: { section: RuntimeSection; group: Versi
             <p className="text-sm text-muted-foreground">Not checked yet</p>
           ) : !ev ? (
             <p className="text-sm text-muted-foreground">No release data right now</p>
+          ) : ended ? (
+            <p className="flex flex-wrap items-center justify-end gap-1.5 font-medium text-danger">
+              <WarningIcon className="size-4" />
+              End of life{ev.end ? ` since ${formatDate(new Date(ev.end))}` : ""}
+              {ev.latestSupported && (
+                <>
+                  , move to <span className="font-mono">{ev.latestSupported}</span>
+                </>
+              )}
+            </p>
           ) : security ? (
             <p className="flex items-center justify-end gap-1.5 font-medium text-warn">
               <ShieldWarningIcon className="size-4" />
@@ -56,10 +77,10 @@ function VersionCard({ section, group }: { section: RuntimeSection; group: Versi
               <ShieldCheckIcon className="size-4" /> Up to date
             </p>
           )}
-          {eol && (
+          {eol && !ended && (
             <p className="flex items-center justify-end gap-1.5 text-sm text-danger">
               <WarningIcon className="size-4" />
-              {ev!.phase === "eol" ? "End-of-life" : `End-of-life in ${ev!.daysToEol} days`}
+              End of life in {ev.daysToEol} days
             </p>
           )}
         </div>
@@ -88,7 +109,8 @@ function VersionCard({ section, group }: { section: RuntimeSection; group: Versi
       {pins.length > 0 && (
         <div className="border-t bg-muted/30 p-4">
           <p className="mb-2 text-sm text-muted-foreground">{pinAdvice(section.runtime)}</p>
-          <CodeBlock code={pins.join("\n")} />
+          <CodeBlock code={pins.join("\n")} placeholder={SUFFIX_PLACEHOLDER} />
+          {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
         </div>
       )}
     </section>

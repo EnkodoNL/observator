@@ -3,10 +3,11 @@ import type { ProjectSummary } from "@/lib/data/views";
 import type { DomainAttention } from "@/lib/domains/phase";
 import type { RuntimeEolData, RuntimeSecurityData, VulnIssueData } from "@/lib/issues/types";
 import { staleReason, vulnVersions } from "@/lib/issues/types";
-import { packageHref } from "@/lib/package-href";
+import { packageHref, projectPackageHref } from "@/lib/package-href";
 import { runtimeAnchor } from "@/lib/runtimes/labels";
 import type { IssueRecord, Severity } from "@/lib/pb/types";
 import { severityRank } from "@/lib/severity";
+import { newer } from "@/lib/vuln-groups";
 
 export interface ProjectRef {
   name: string;
@@ -22,7 +23,7 @@ export type Cause = { key: string; severity: Severity; projects: ProjectRef[]; h
       kind: "package";
       package: string;
       versions: string[];
-      /** The version that fixes every advisory, when they agree. */
+      /** The lowest version that closes every advisory that has a fix; null when none has one. */
       fixedIn: string | null;
       advisories: number;
     }
@@ -44,6 +45,8 @@ export type Cause = { key: string; severity: Severity; projects: ProjectRef[]; h
       end: string;
       phase: "soon" | "eol";
       waiting: boolean;
+      /** Past its end of life and behind on security releases too. */
+      missesSecurity: boolean;
     }
   | ({ kind: "domain" } & Omit<DomainAttention, "projectIds">)
   | { kind: "stale" }
@@ -61,8 +64,12 @@ const KIND_ORDER: Record<Cause["kind"], number> = {
  * Critical first, whatever it is; then runtime security fixes, which are one image tag away
  * and close every advisory in the runtime itself; then the rest, a newer patch among them.
  */
-const tier = (c: Cause) =>
-  c.severity === "critical" ? 0 : c.kind === "runtime_security" && c.security ? 1 : 2;
+const tier = (c: Cause) => {
+  if (c.severity === "critical") return 0;
+  const runtimeFix =
+    (c.kind === "runtime_security" && c.security) || (c.kind === "runtime_eol" && c.missesSecurity);
+  return runtimeFix ? 1 : 2;
+};
 
 const ref = (i: ProjectSummary): ProjectRef => ({ name: i.project.name, slug: i.project.slug });
 const data = <T>(issue: IssueRecord) => issue.data as unknown as T;
@@ -113,8 +120,21 @@ export function triage(items: ProjectSummary[], domains: DomainAttention[] = [])
 
   for (const item of items) {
     if (!item.latest) continue;
+    // A line past its end of life gets no more releases: patching within it is not the fix,
+    // leaving it is. So its security update is part of that one thing to do.
+    const ended = new Set(
+      item.summary.runtimeEol
+        .map((i) => data<RuntimeEolData>(i))
+        .filter((d) => d.phase === "eol")
+        .map((d) => `${d.runtime}:${d.line}`),
+    );
+    const behind = new Set<string>();
     for (const issue of item.summary.runtimeSecurity) {
       const d = data<RuntimeSecurityData>(issue);
+      if (ended.has(`${d.runtime}:${d.line}`)) {
+        if ((d.securityReleases ?? []).length) behind.add(`${d.runtime}:${d.line}`);
+        continue;
+      }
       const waiting = Boolean(d.image?.upstream);
       add(
         `rs:${d.runtime}:${d.running}:${d.target}${waiting ? ":upstream" : ""}`,
@@ -135,7 +155,7 @@ export function triage(items: ProjectSummary[], domains: DomainAttention[] = [])
     for (const issue of item.summary.runtimeEol) {
       const d = data<RuntimeEolData>(issue);
       const waiting = Boolean(d.image?.upstream);
-      add(
+      const cause = add(
         `eol:${d.runtime}:${d.line}${waiting ? ":upstream" : ""}`,
         () => ({
           key: "",
@@ -145,10 +165,12 @@ export function triage(items: ProjectSummary[], domains: DomainAttention[] = [])
           href: "",
           ...d,
           waiting,
+          missesSecurity: false,
         }),
         item,
         issue.severity,
       );
+      if (cause.kind === "runtime_eol" && behind.has(`${d.runtime}:${d.line}`)) cause.missesSecurity = true;
     }
     for (const issue of item.summary.vulns) {
       const d = data<VulnIssueData>(issue);
@@ -159,10 +181,10 @@ export function triage(items: ProjectSummary[], domains: DomainAttention[] = [])
           kind: "package",
           severity: issue.severity,
           projects: [],
-          href: packageHref(d.package),
+          href: "",
           package: d.package,
           versions: [],
-          fixedIn: d.fixedIn || null,
+          fixedIn: null,
           advisories: 0,
         }),
         item,
@@ -170,7 +192,7 @@ export function triage(items: ProjectSummary[], domains: DomainAttention[] = [])
       );
       if (cause.kind !== "package") continue;
       for (const v of vulnVersions(d)) if (!cause.versions.includes(v)) cause.versions.push(v);
-      if (cause.fixedIn !== (d.fixedIn || null)) cause.fixedIn = null;
+      if (d.fixedIn && (!cause.fixedIn || newer(d.fixedIn, cause.fixedIn))) cause.fixedIn = d.fixedIn;
     }
     // Only a deploy without a report is a to-do; no new build for a while is not (it is shown on
     // the board), since the versions Observator has are still the ones that run.
@@ -199,7 +221,14 @@ export function triage(items: ProjectSummary[], domains: DomainAttention[] = [])
         cause.versions.sort();
       }
       cause.projects.sort((a, b) => a.name.localeCompare(b.name));
-      return { ...cause, key, href: cause.href || projectHref(cause.projects) || runtimeHref(cause) };
+      // A package in one project goes straight to its fix there; in several, to the package.
+      const href =
+        cause.kind === "package"
+          ? cause.projects.length === 1
+            ? projectPackageHref(cause.projects[0].slug, cause.package)
+            : packageHref(cause.package)
+          : cause.href || projectHref(cause.projects) || runtimeHref(cause);
+      return { ...cause, key, href };
     })
     .sort(
       (a, b) =>

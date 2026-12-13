@@ -57,20 +57,27 @@ function Choice({
 
 const inDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
 
+/** Fingers need more than the 24px these small buttons are. */
+const TOUCH = "pointer-coarse:h-11 pointer-coarse:px-3";
+
+/** Ignores one advisory, or, without an osvId, everything for a package. */
 export function IgnoreDialog({
   projectId,
   projectName,
   osvId,
   pkg,
+  count,
 }: {
   projectId: string;
   projectName: string;
-  osvId: string;
+  osvId?: string;
   pkg: string;
+  /** For a package: how many open advisories that covers. */
+  count?: number;
 }) {
   const [open, setOpen] = useState(false);
   const [scope, setScope] = useState<"project" | "all">("project");
-  const [match, setMatch] = useState<"advisory" | "package">("advisory");
+  const [match, setMatch] = useState<"advisory" | "package">(osvId ? "advisory" : "package");
   const [reason, setReason] = useState("");
   const [expiresAt, setExpiresAt] = useState(inDays(90));
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -78,15 +85,25 @@ export function IgnoreDialog({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button variant="ghost" size="xs" />}>
-        <EyeSlashIcon /> Ignore
+      <DialogTrigger
+        render={<Button variant={osvId ? "ghost" : "outline"} size={osvId ? "xs" : "sm"} className={TOUCH} />}
+      >
+        <EyeSlashIcon /> {!osvId && count && count > 1 ? `Ignore all ${count}` : "Ignore"}
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <form
           onSubmit={(e) => {
             e.preventDefault();
             start(async () => {
-              const res = await ignoreAction({ projectId, scope, match, osvId, pkg, reason, expiresAt });
+              const res = await ignoreAction({
+                projectId,
+                scope,
+                match,
+                osvId: osvId ?? "",
+                pkg,
+                reason,
+                expiresAt,
+              });
               setErrors(res.fieldErrors ?? {});
               if (res.ok) {
                 toast.success("Ignored. It stays visible, without notifications.");
@@ -103,20 +120,27 @@ export function IgnoreDialog({
             </DialogDescription>
           </DialogHeader>
           <FieldGroup>
-            <FieldSet>
-              <FieldLegend variant="label">What</FieldLegend>
-              <Choice
-                name="match"
-                value="advisory"
-                current={match}
-                onChange={(v) => setMatch(v as "advisory")}
-              >
-                This advisory <span className="font-mono text-xs text-muted-foreground">{osvId}</span>
-              </Choice>
-              <Choice name="match" value="package" current={match} onChange={(v) => setMatch(v as "package")}>
-                Every advisory for <span className="font-mono text-xs">{pkg}</span>
-              </Choice>
-            </FieldSet>
+            {osvId && (
+              <FieldSet>
+                <FieldLegend variant="label">What</FieldLegend>
+                <Choice
+                  name="match"
+                  value="advisory"
+                  current={match}
+                  onChange={(v) => setMatch(v as "advisory")}
+                >
+                  This advisory <span className="font-mono text-xs text-muted-foreground">{osvId}</span>
+                </Choice>
+                <Choice
+                  name="match"
+                  value="package"
+                  current={match}
+                  onChange={(v) => setMatch(v as "package")}
+                >
+                  Every advisory for <span className="font-mono text-xs">{pkg}</span>
+                </Choice>
+              </FieldSet>
+            )}
             <FieldSet>
               <FieldLegend variant="label">Where</FieldLegend>
               <Choice name="scope" value="project" current={scope} onChange={(v) => setScope(v as "project")}>
@@ -186,6 +210,7 @@ export function UnignoreButton({ ignoreId }: { ignoreId: string }) {
     <Button
       variant="ghost"
       size="xs"
+      className={TOUCH}
       disabled={pending}
       onClick={() =>
         start(async () => {

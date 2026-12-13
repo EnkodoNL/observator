@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: FSL-1.1-ALv2
 import type { VulnIssueData } from "@/lib/issues/types";
-import type { BuildRecord, IssueRecord, Severity } from "@/lib/pb/types";
+import type { BuildRecord, IssueRecord, ProjectRecord, Severity } from "@/lib/pb/types";
 import { CHECKED_RUNTIMES } from "@/lib/runtimes/labels";
 import { maxSeverity } from "@/lib/severity";
 
@@ -51,6 +51,21 @@ export const isChecked = (build: Pick<BuildRecord, "runtimes" | "packageCount"> 
     build &&
     (build.packageCount > 0 || (build.runtimes ?? []).some((r) => CHECKED_RUNTIMES.includes(r.name))),
   );
+
+/**
+ * Whether a project's packages were looked up for advisories. Without a lockfile, or before the
+ * first check ran, "no advisories" is not an answer. Coolify's resources are read by the sync.
+ */
+export type PackageCheck = "checked" | "unchecked" | "pending";
+
+export function packageCheck(
+  project: Pick<ProjectRecord, "vulnsCheckedAt" | "coolifyKind">,
+  latest: Pick<BuildRecord, "lockfileType"> | null,
+): PackageCheck {
+  if (project.coolifyKind) return "checked";
+  if (!latest || latest.lockfileType === "none") return "unchecked";
+  return project.vulnsCheckedAt ? "checked" : "pending";
+}
 
 /**
  * Derives the dashboard status of a project from its open issues. Advisories in dev

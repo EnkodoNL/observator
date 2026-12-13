@@ -14,7 +14,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { KeyReveal } from "@/components/key-reveal";
+import { isStrayClose, KeyReveal } from "@/components/key-reveal";
 import { deleteProjectAction, rotateKeyAction } from "./actions";
 
 export function ProjectActions({
@@ -104,7 +104,12 @@ export function ProjectActions({
           toast.success(`Deleted ${name}`);
         }}
       />
-      <Dialog open={newKey !== null} onOpenChange={(open) => !open && setNewKey(null)}>
+      <Dialog
+        open={newKey !== null}
+        onOpenChange={(open, details) => {
+          if (!open && !isStrayClose(details.reason)) setNewKey(null);
+        }}
+      >
         <DialogContent className="max-h-[90vh] grid-cols-1 overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>New key for {name}</DialogTitle>

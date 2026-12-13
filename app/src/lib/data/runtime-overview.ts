@@ -57,7 +57,14 @@ export async function runtimeOverview(): Promise<RuntimeSection[]> {
         checked: CHECKED_RUNTIMES.includes(runtime),
         versions: sorted,
         affected: behind.reduce((n, g) => n + g.projects.length, 0),
-        targets: [...new Set(behind.map((g) => g.evaluation!.securityUpdate!.target))],
+        // Past its end of life, a line is left rather than patched.
+        targets: [
+          ...new Set(
+            behind.map(({ evaluation: ev }) =>
+              ev!.phase === "eol" && ev!.latestSupported ? ev!.latestSupported : ev!.securityUpdate!.target,
+            ),
+          ),
+        ],
       };
     })
     .sort((a, b) => Number(b.checked) - Number(a.checked) || a.label.localeCompare(b.label));

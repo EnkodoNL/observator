@@ -16,33 +16,51 @@ import {
 } from "@/components/ui/dialog";
 import { FieldGroup } from "@/components/ui/field";
 import { FormMessage, SubmitButton, TextField } from "@/components/form";
-import { KeyReveal } from "@/components/key-reveal";
+import { isStrayClose, KeyReveal } from "@/components/key-reveal";
 import { createProjectAction, type CreatedProject } from "./actions";
 
 export function NewProjectDialog({ appUrl }: { appUrl: string }) {
   const [open, setOpen] = useState(false);
   const [formKey, setFormKey] = useState(0);
+  const [holdsKey, setHoldsKey] = useState(false);
+  const close = () => {
+    setOpen(false);
+    setHoldsKey(false);
+    setFormKey((k) => k + 1);
+  };
 
   return (
     <Dialog
       open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (!next) setFormKey((k) => k + 1);
+      onOpenChange={(next, details) => {
+        if (next) setOpen(true);
+        else if (!(holdsKey && isStrayClose(details.reason))) close();
       }}
     >
       <DialogTrigger render={<Button />}>
         <PlusIcon /> New project
       </DialogTrigger>
       <DialogContent className="max-h-[90vh] grid-cols-1 overflow-y-auto sm:max-w-2xl">
-        <NewProjectForm key={formKey} appUrl={appUrl} onDone={() => setOpen(false)} />
+        <NewProjectForm key={formKey} appUrl={appUrl} onKey={() => setHoldsKey(true)} onDone={close} />
       </DialogContent>
     </Dialog>
   );
 }
 
-function NewProjectForm({ appUrl, onDone }: { appUrl: string; onDone: () => void }) {
-  const [state, action] = useActionState<CreatedProject, FormData>(createProjectAction, {});
+function NewProjectForm({
+  appUrl,
+  onKey,
+  onDone,
+}: {
+  appUrl: string;
+  onKey: () => void;
+  onDone: () => void;
+}) {
+  const [state, action] = useActionState<CreatedProject, FormData>(async (previous, form) => {
+    const created = await createProjectAction(previous, form);
+    if (created.apiKey) onKey();
+    return created;
+  }, {});
 
   if (state.ok && state.apiKey && state.project) {
     return (

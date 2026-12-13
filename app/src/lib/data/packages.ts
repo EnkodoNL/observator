@@ -4,8 +4,16 @@ import semver from "semver";
 import { vulnVersions, type VulnIssueData } from "@/lib/issues/types";
 import { latestVersions } from "@/lib/npm-latest";
 import { adminPb } from "@/lib/pb/admin";
-import type { ComponentRecord, IssueRecord, ProjectRecord, Severity } from "@/lib/pb/types";
+import type {
+  BuildRecord,
+  ComponentRecord,
+  IssueRecord,
+  LockfileType,
+  ProjectRecord,
+  Severity,
+} from "@/lib/pb/types";
 import { severityRank } from "@/lib/severity";
+import { groupVulns, type VulnGroup } from "@/lib/vuln-groups";
 
 export type PackageScope = "direct" | "all" | "vulnerable";
 export const PACKAGE_SCOPES: PackageScope[] = ["direct", "all", "vulnerable"];
@@ -42,6 +50,13 @@ export interface PackageAdvisory {
   ignored: boolean;
 }
 
+/** What to do about the package in one project that has an open advisory for it. */
+export interface PackageFix {
+  project: { id: string; name: string; slug: string };
+  lockfile: LockfileType;
+  group: VulnGroup;
+}
+
 export interface PackageDetail {
   name: string;
   /** "npm" for now; links and latest versions are only shown where Observator knows the registry. */
@@ -50,6 +65,8 @@ export interface PackageDetail {
   versions: string[];
   usages: PackageUsage[];
   advisories: PackageAdvisory[];
+  /** The worst first. */
+  fixes: PackageFix[];
 }
 
 export const sortVersions = (a: string, b: string) =>
@@ -162,7 +179,8 @@ export async function packageDetail(name: string): Promise<PackageDetail | null>
 
   const projectById = new Map(projects.map((p) => [p.id, p]));
   const relevant = issues.filter((i) => (i.data as unknown as VulnIssueData).package === name);
-  const { byRow } = indexAdvisories(relevant.filter((i) => i.status === "open"));
+  const open = relevant.filter((i) => i.status === "open");
+  const { byRow } = indexAdvisories(open);
 
   const usages: PackageUsage[] = [];
   for (const c of rows) {
@@ -203,6 +221,24 @@ export async function packageDetail(name: string): Promise<PackageDetail | null>
     advisories.set(d.osvId, a);
   }
 
+  // The command depends on the package manager, so each project's latest build says which.
+  const fixes = await Promise.all(
+    [...new Set(open.map((i) => i.project))].map(async (id) => {
+      const project = projectById.get(id);
+      if (!project) return [];
+      const builds = await pb.collection("builds").getList<BuildRecord>(1, 1, {
+        filter: pb.filter("project = {:id}", { id }),
+        sort: "-created",
+        fields: "lockfileType",
+      });
+      return groupVulns(open.filter((i) => i.project === id)).map((group) => ({
+        project: { id: project.id, name: project.name, slug: project.slug },
+        lockfile: builds.items[0]?.lockfileType ?? ("npm" as const),
+        group,
+      }));
+    }),
+  );
+
   const ecosystem = rows[0].ecosystem || "npm";
   return {
     name,
@@ -210,6 +246,13 @@ export async function packageDetail(name: string): Promise<PackageDetail | null>
     latest: ecosystem === "npm" ? latest[name] : undefined,
     versions: [...new Set(usages.map((u) => u.version))].sort(sortVersions),
     usages,
+    fixes: fixes
+      .flat()
+      .sort(
+        (a, b) =>
+          severityRank(b.group.severity) - severityRank(a.group.severity) ||
+          a.project.name.localeCompare(b.project.name),
+      ),
     advisories: [...advisories.values()]
       .map((a) => ({ ...a, versions: a.versions.sort(sortVersions) }))
       .sort(

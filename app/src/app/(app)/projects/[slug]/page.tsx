@@ -18,6 +18,7 @@ import { vulnVersions, type VulnIssueData } from "@/lib/issues/types";
 import type { Severity } from "@/lib/pb/types";
 import { severityRank } from "@/lib/severity";
 import { isDevVuln } from "@/lib/status";
+import { groupVulns, type VulnGroup } from "@/lib/vuln-groups";
 import { appId, reportedName } from "@/lib/app-board";
 import { appBadge, appBadgeToken, projectBadge } from "@/lib/badges";
 import { BadgeRow } from "@/components/badge-row";
@@ -25,6 +26,7 @@ import { isKeyless, listProjects } from "@/lib/data/projects";
 import type { IssueRecord } from "@/lib/pb/types";
 import { timeAgo } from "@/lib/time";
 import { ProjectActions } from "@/app/(app)/settings/projects/project-actions";
+import { AwaitFirstBuild } from "./await-first-build";
 import { BuildsList } from "./builds-list";
 import { ResourcePanel } from "./resource-panel";
 import { RuntimePanel } from "./runtime-panel";
@@ -60,6 +62,8 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
   const { slug } = await params;
   const query = await searchParams;
   const tab: Tab = TABS.includes(query.tab as Tab) ? (query.tab as Tab) : "overview";
+  // A link from the overview or a package page asks for one package's fix.
+  const openPackage = typeof query.package === "string" ? query.package : null;
   const [view, evaluators, latestByName, allProjects, watched, settings] = await Promise.all([
     getProjectView(slug),
     loadEvaluators(),
@@ -132,6 +136,18 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
     ) : null;
   };
 
+  /** Under a package's fix: ignoring all of it, when one button per advisory would be a chore. */
+  const groupActions = (group: VulnGroup) =>
+    group.open > 1 ? (
+      <IgnoreDialog
+        projectId={project.id}
+        projectName={project.name}
+        pkg={group.package}
+        count={group.open}
+      />
+    ) : null;
+  const fixedIn = new Map(groupVulns(openVulns).map((g) => [g.package, g.fix?.fixedIn]));
+
   const vulnByPackage = new Map<string, { severity: Severity; count: number }>();
   for (const v of openVulns) {
     const d = v.data as unknown as VulnIssueData;
@@ -155,6 +171,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
       via: c.via ?? [],
       severity: v?.severity ?? null,
       vulnCount: v?.count ?? 0,
+      ...(v ? { fix: fixedIn.get(c.name) } : {}),
       ...(c.direct
         ? { latest: latestByName[c.name], outdated: outdatedLevel(c.version, latestByName[c.name]) }
         : {}),
@@ -162,6 +179,44 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
   });
 
   const base = `/projects/${project.slug}`;
+
+  const urgent = prodVulns.some(
+    (v) => v.status === "open" && (v.severity === "critical" || v.severity === "high"),
+  );
+  const runtimeDue = summary.runtimeSecurity.length > 0 || summary.runtimeEol.length > 0;
+  const runtime = (
+    <div id="runtime" className="scroll-mt-20">
+      <RuntimePanel latest={latest} summary={summary} evaluations={evaluations} inventory={resource} />
+    </div>
+  );
+  const production = (
+    <section className="space-y-3" aria-labelledby="production">
+      <h2 id="production" className="flex flex-wrap items-baseline gap-x-3">
+        <span className="font-display text-xl font-bold tracking-tight">In production</span>
+        <span className="text-sm text-muted-foreground">{tally(prodVulns)}</span>
+      </h2>
+      <VulnList
+        issues={prodVulns}
+        lockfile={lockfile}
+        openPackage={openPackage}
+        actions={actions}
+        groupActions={groupActions}
+        empty={
+          project.coolifyKind
+            ? "No advisory with a fix for what this runs: Coolify's image scan and the apps' own advisories found none. The Setup tab says what was read."
+            : !latest
+              ? "Packages are checked after the first build reports."
+              : latest.lockfileType === "none"
+                ? "This project reports without a lockfile, so packages are not checked."
+                : !project.vulnsCheckedAt
+                  ? "The package check has not run yet."
+                  : devVulns.length
+                    ? "No known vulnerabilities in the packages this project runs with."
+                    : "No known vulnerabilities in the current packages."
+        }
+      />
+    </section>
+  );
 
   return (
     <div className="space-y-6">
@@ -250,39 +305,27 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
 
       {tab === "overview" && (
         <div className="space-y-6">
-          <RuntimePanel latest={latest} summary={summary} evaluations={evaluations} inventory={resource} />
-          <DomainsPanel
-            slug={project.slug}
-            domains={watched
-              .map((w) => ({ ...w, hosts: w.hosts.filter((h) => h.project === project.id) }))
-              .filter((w) => w.hosts.length)}
-            limits={{ warnDays: settings.domainWarnDays, urgentDays: settings.domainUrgentDays }}
-            coolifyError={coolify?.error}
-          />
-          <section className="space-y-3" aria-labelledby="production">
-            <h2 id="production" className="flex flex-wrap items-baseline gap-x-3">
-              <span className="font-display text-xl font-bold tracking-tight">In production</span>
-              <span className="text-sm text-muted-foreground">{tally(prodVulns)}</span>
-            </h2>
-            <VulnList
-              issues={prodVulns}
-              lockfile={lockfile}
-              actions={actions}
-              empty={
-                project.coolifyKind
-                  ? "No advisory with a fix for what this runs: Coolify's image scan and the apps' own advisories found none. The Setup tab says what was read."
-                  : !latest
-                    ? "Packages are checked after the first build reports."
-                    : latest.lockfileType === "none"
-                      ? "This project reports without a lockfile, so packages are not checked."
-                      : !project.vulnsCheckedAt
-                        ? "The package check has not run yet."
-                        : devVulns.length
-                          ? "No known vulnerabilities in the packages this project runs with."
-                          : "No known vulnerabilities in the current packages."
-              }
-            />
-          </section>
+          {urgent && runtimeDue && (
+            <p className="text-sm">
+              The runtime needs work too:{" "}
+              <a href="#runtime" className="text-primary underline underline-offset-4">
+                see below
+              </a>
+              .
+            </p>
+          )}
+          {/* The heaviest first: a critical or high advisory goes above the runtime. */}
+          {urgent ? (
+            <>
+              {production}
+              {runtime}
+            </>
+          ) : (
+            <>
+              {runtime}
+              {production}
+            </>
+          )}
           {devVulns.length > 0 &&
             (view.countDev ? (
               <section className="space-y-3" aria-labelledby="dev">
@@ -290,10 +333,20 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
                   <span className="font-display text-xl font-bold tracking-tight">Dev dependencies</span>
                   <span className="text-sm text-muted-foreground">{tally(devVulns)}</span>
                 </h2>
-                <VulnList issues={devVulns} lockfile={lockfile} actions={actions} empty="" />
+                <VulnList
+                  issues={devVulns}
+                  lockfile={lockfile}
+                  openPackage={openPackage}
+                  actions={actions}
+                  groupActions={groupActions}
+                  empty=""
+                />
               </section>
             ) : (
-              <details className="space-y-3">
+              <details
+                className="space-y-3"
+                open={devVulns.some((v) => (v.data as unknown as VulnIssueData).package === openPackage)}
+              >
                 <summary className="cursor-pointer text-muted-foreground select-none hover:text-foreground">
                   <b className="font-display text-foreground">Build only</b>,{" "}
                   {tally(devVulns) || "all ignored"}
@@ -305,9 +358,25 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
                     Count them anyway
                   </Link>
                 </p>
-                <VulnList issues={devVulns} lockfile={lockfile} actions={actions} quiet empty="" />
+                <VulnList
+                  issues={devVulns}
+                  lockfile={lockfile}
+                  openPackage={openPackage}
+                  actions={actions}
+                  groupActions={groupActions}
+                  quiet
+                  empty=""
+                />
               </details>
             ))}
+          <DomainsPanel
+            slug={project.slug}
+            domains={watched
+              .map((w) => ({ ...w, hosts: w.hosts.filter((h) => h.project === project.id) }))
+              .filter((w) => w.hosts.length)}
+            limits={{ warnDays: settings.domainWarnDays, urgentDays: settings.domainUrgentDays }}
+            coolifyError={coolify?.error}
+          />
           <section className="space-y-3 border-t pt-6" aria-labelledby="badge">
             <h2 id="badge" className="font-display text-lg font-bold tracking-tight">
               Badge
@@ -384,6 +453,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
 
       {tab === "setup" && !project.coolifyKind && (
         <div className="max-w-3xl space-y-6">
+          {!latest && <AwaitFirstBuild />}
           <section className="space-y-2">
             <h2 className="font-medium">Dockerfile</h2>
             <p className="text-sm text-muted-foreground">

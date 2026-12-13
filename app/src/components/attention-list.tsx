@@ -78,12 +78,29 @@ function why(c: Cause): string | null {
   switch (c.kind) {
     case "package":
       return plural(c.advisories, "advisory", "advisories");
+    case "runtime_eol":
+      return c.missesSecurity ? "missing security fixes" : null;
     case "runtime_security":
       return c.security ? "a security release" : "a newer patch";
     case "stale":
       return "Coolify deployed it, no report arrived: most likely a fully cached build (set Watch Paths in Coolify), otherwise check the snippet, the key and the reporter";
     default:
       return null;
+  }
+}
+
+/** What the row is about, for the link's name when it is read on its own. */
+function subject(c: Cause): string {
+  switch (c.kind) {
+    case "package":
+      return c.package;
+    case "runtime_security":
+    case "runtime_eol":
+      return `${runtimeLabel(c.runtime)} ${c.running}`;
+    case "domain":
+      return c.name;
+    case "stale":
+      return c.projects.map((p) => p.name).join(", ");
   }
 }
 
@@ -96,7 +113,8 @@ function Projects({ projects }: { projects: ProjectRef[] }) {
           {i > 0 && ", "}
           <Link
             href={`/projects/${p.slug}`}
-            className="underline-offset-4 hover:text-foreground hover:underline"
+            // Above the row's own link, so a project name still goes to that project.
+            className="relative z-10 underline-offset-4 hover:text-foreground hover:underline pointer-coarse:inline-block pointer-coarse:py-1"
           >
             {p.name}
           </Link>
@@ -110,11 +128,14 @@ function Projects({ projects }: { projects: ProjectRef[] }) {
 function Row({ cause }: { cause: Cause }) {
   const reason = why(cause);
   return (
-    <li className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-baseline gap-x-4 gap-y-0.5 py-3 sm:grid-cols-[6.5rem_minmax(0,1fr)_auto]">
+    <li className="relative grid grid-cols-[5.5rem_minmax(0,1fr)] items-baseline gap-x-4 gap-y-0.5 py-3 has-[a:hover]:bg-muted/60 sm:grid-cols-[6.5rem_minmax(0,1fr)_auto]">
       <span
         className={cn(
           "text-sm font-bold",
-          cause.kind === "package" || cause.kind === "runtime_security" || cause.kind === "domain"
+          cause.kind === "package" ||
+            cause.kind === "runtime_security" ||
+            cause.kind === "domain" ||
+            (cause.kind === "runtime_eol" && cause.missesSecurity)
             ? SEVERITY_TEXT[cause.severity]
             : "text-warn",
         )}
@@ -125,9 +146,11 @@ function Row({ cause }: { cause: Cause }) {
       {cause.href && (
         <Link
           href={cause.href}
-          className="col-start-2 inline-flex items-center gap-1 justify-self-start text-sm font-bold text-primary underline-offset-4 hover:underline sm:col-start-3 sm:row-start-1 sm:justify-self-end"
+          // The link covers the row, so the whole row is the target.
+          className="col-start-2 row-start-3 inline-flex items-center gap-1 justify-self-start text-sm font-bold text-primary underline-offset-4 outline-none after:absolute after:inset-0 after:rounded-sm hover:underline focus-visible:after:ring-3 focus-visible:after:ring-ring focus-visible:after:ring-inset sm:col-start-3 sm:row-start-1 sm:justify-self-end"
         >
           {cause.kind !== "domain" && cause.projects.length > 1 ? "Where and how" : "Open"}
+          <span className="sr-only">: {subject(cause)}</span>
           <ArrowRightIcon className="size-3.5" />
         </Link>
       )}

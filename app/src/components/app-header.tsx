@@ -60,7 +60,7 @@ export function AppHeader({
       <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4 sm:px-6">
         <Link
           href="/"
-          className="shrink-0 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="shrink-0 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring"
         >
           <Logo compact />
         </Link>

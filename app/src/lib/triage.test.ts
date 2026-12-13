@@ -52,11 +52,46 @@ describe("triage", () => {
     expect(cause.projects.map((p) => p.name)).toEqual(["Api", "Web", "Worker"]);
   });
 
-  it("drops the fixed version when advisories disagree", () => {
+  it("takes the version that closes every advisory that has a fix", () => {
     const [cause] = triage([
-      item("Web", [vuln("qs", "6.0.0", "A", "high", "6.2.0"), vuln("qs", "6.0.0", "B", "low", "6.5.0")]),
+      item("Web", [
+        vuln("qs", "6.0.0", "A", "high", "6.10.0"),
+        vuln("qs", "6.0.0", "B", "low", "6.5.0"),
+        vuln("qs", "6.0.0", "C", "low", ""),
+      ]),
     ]);
-    expect(cause).toMatchObject({ kind: "package", fixedIn: null });
+    expect(cause).toMatchObject({ kind: "package", fixedIn: "6.10.0" });
+  });
+
+  it("links a package in one project straight to its fix there", () => {
+    const [cause] = triage([item("Web", [vuln("@scope/qs", "6.0.0", "A", "high")])]);
+    expect(cause.href).toBe("/projects/web?package=%40scope%2Fqs#pkg--scope-qs");
+  });
+
+  it("asks to leave a line past its end of life, not to patch within it", () => {
+    const security = issue("runtime_security", "high", {
+      runtime: "node",
+      line: "18",
+      running: "18.17.0",
+      target: "18.20.8",
+      securityReleases: ["18.20.8"],
+    });
+    const eol = (phase: "soon" | "eol") =>
+      issue("runtime_eol", "high", {
+        runtime: "node",
+        line: "18",
+        running: "18.17.0",
+        end: "2025-04-30",
+        phase,
+      });
+    expect(triage([item("Web", [security, eol("eol")])])).toMatchObject([
+      { kind: "runtime_eol", missesSecurity: true, href: "/projects/web" },
+    ]);
+    // Not there yet: patching still helps.
+    expect(triage([item("Web", [security, eol("soon")])]).map((c) => c.kind)).toEqual([
+      "runtime_security",
+      "runtime_eol",
+    ]);
   });
 
   it("leaves ignored advisories out", () => {

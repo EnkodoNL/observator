@@ -99,7 +99,7 @@ function TypePicker({ metas, onPick }: { metas: ChannelMeta[]; onPick: (t: Chann
             key={m.type}
             type="button"
             onClick={() => onPick(m.type)}
-            className="rounded-lg border p-3 text-left transition-colors outline-none hover:border-foreground/30 hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="rounded-lg border p-3 text-left transition-colors outline-none hover:border-foreground/30 hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring"
           >
             <span className="block text-sm font-medium">{m.label}</span>
             <span className="mt-0.5 block text-xs text-muted-foreground">{m.description}</span>

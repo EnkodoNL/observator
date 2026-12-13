@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { CircleNotchIcon, PlusIcon, RobotIcon, TrashIcon } from "@phosphor-icons/react/ssr";
 import { toast } from "sonner";
 import { CodeBlock } from "@/components/code-block";
+import { isStrayClose } from "@/components/key-reveal";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -102,7 +103,8 @@ function NewTokenDialog({ endpoint }: { endpoint: string }) {
   return (
     <Dialog
       open={open}
-      onOpenChange={(o) => {
+      onOpenChange={(o, details) => {
+        if (!o && token && isStrayClose(details.reason)) return;
         setOpen(o);
         if (!o) reset();
       }}
@@ -150,7 +152,14 @@ function NewTokenDialog({ endpoint }: { endpoint: string }) {
               </div>
             </div>
             <DialogFooter>
-              <Button onClick={() => setOpen(false)}>Done</Button>
+              <Button
+                onClick={() => {
+                  setOpen(false);
+                  reset();
+                }}
+              >
+                Done
+              </Button>
             </DialogFooter>
           </>
         ) : (

@@ -6,14 +6,58 @@ import { ArrowSquareOutIcon, CaretLeftIcon } from "@phosphor-icons/react/ssr";
 import { PackageName } from "@/components/package-name";
 import { SeverityBadge } from "@/components/status";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { packageDetail } from "@/lib/data/packages";
+import { IgnoreDialog } from "@/app/(app)/projects/[slug]/ignore-dialog";
+import { Fix } from "@/app/(app)/projects/[slug]/vuln-list";
+import { packageDetail, type PackageAdvisory } from "@/lib/data/packages";
 import { outdatedLevel } from "@/lib/npm-latest";
-import { packageNameFromSegments } from "@/lib/package-href";
+import { packageNameFromSegments, projectPackageHref } from "@/lib/package-href";
 import { cn } from "@/lib/utils";
 import { requireUser } from "@/lib/auth/session";
 
 export async function generateMetadata({ params }: PageProps<"/packages/[...name]">): Promise<Metadata> {
   return { title: packageNameFromSegments((await params).name) };
+}
+
+/** How many advisories show before the rest folds away. */
+const SHOWN = 3;
+
+function Advisory({ advisory: a }: { advisory: PackageAdvisory }) {
+  return (
+    <li className={cn("space-y-1 p-4", a.ignored && "opacity-60")}>
+      <div className="flex flex-wrap items-center gap-2">
+        <SeverityBadge severity={a.severity} />
+        <a
+          href={a.url}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-1 font-mono text-sm hover:underline pointer-coarse:py-2"
+        >
+          {a.osvId} <ArrowSquareOutIcon className="size-3.5 text-muted-foreground" />
+        </a>
+        {a.ignored && <span className="text-xs text-muted-foreground">ignored</span>}
+      </div>
+      {a.summary && <p className="text-sm">{a.summary}</p>}
+      <p className="text-sm text-muted-foreground">
+        Affects <span className="font-mono">{a.versions.join(", ")}</span> in{" "}
+        {a.projects.map((p, i) => (
+          <span key={p.slug}>
+            {i > 0 && ", "}
+            <Link href={`/projects/${p.slug}`} className="text-foreground hover:underline">
+              {p.name}
+            </Link>
+          </span>
+        ))}
+        {a.fixedIn ? (
+          <>
+            {" "}
+            · fixed in <span className="font-mono text-foreground">{a.fixedIn}</span>
+          </>
+        ) : (
+          " · no fixed version yet"
+        )}
+      </p>
+    </li>
+  );
 }
 
 export default async function PackagePage({ params }: PageProps<"/packages/[...name]">) {
@@ -91,44 +135,35 @@ export default async function PackagePage({ params }: PageProps<"/packages/[...n
         </div>
       </div>
 
-      {pkg.advisories.length > 0 && (
-        <section className="space-y-3">
-          <h2 className="font-medium">Advisories</h2>
-          <ul className="divide-y rounded-md border">
-            {pkg.advisories.map((a) => (
-              <li key={a.osvId} className={cn("space-y-1 p-4", a.ignored && "opacity-60")}>
-                <div className="flex flex-wrap items-center gap-2">
-                  <SeverityBadge severity={a.severity} />
-                  <a
-                    href={a.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 font-mono text-sm hover:underline"
+      {/* What to do comes first; the list of advisories is the evidence. */}
+      {pkg.fixes.length > 0 && (
+        <section className="space-y-3" aria-labelledby="fix">
+          <h2 id="fix" className="font-display text-xl font-bold tracking-tight">
+            How to fix it
+          </h2>
+          <ul className="divide-y border-y">
+            {pkg.fixes.map(({ project, lockfile, group }) => (
+              <li key={`${project.id}:${group.key}`} className="max-w-3xl space-y-3 py-4">
+                <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <Link
+                    href={projectPackageHref(project.slug, pkg.name)}
+                    className="font-bold hover:underline pointer-coarse:py-2"
                   >
-                    {a.osvId} <ArrowSquareOutIcon className="size-3.5 text-muted-foreground" />
-                  </a>
-                  {a.ignored && <span className="rounded bg-muted px-1.5 py-0.5 text-xs">ignored</span>}
-                </div>
-                {a.summary && <p className="text-sm">{a.summary}</p>}
-                <p className="text-sm text-muted-foreground">
-                  Affects <span className="font-mono">{a.versions.join(", ")}</span> in{" "}
-                  {a.projects.map((p, i) => (
-                    <span key={p.slug}>
-                      {i > 0 && ", "}
-                      <Link href={`/projects/${p.slug}`} className="text-foreground hover:underline">
-                        {p.name}
-                      </Link>
-                    </span>
-                  ))}
-                  {a.fixedIn ? (
-                    <>
-                      {" "}
-                      · fixed in <span className="font-mono text-foreground">{a.fixedIn}</span>
-                    </>
-                  ) : (
-                    " · no fixed version yet"
-                  )}
+                    {project.name}
+                  </Link>
+                  <SeverityBadge severity={group.severity} className="text-sm" />
+                  <span className="font-mono text-xs text-muted-foreground">
+                    {group.versions.join(", ")}
+                    {group.fix && ` to ${group.fix.fixedIn}`}
+                  </span>
                 </p>
+                <Fix group={group} lockfile={lockfile} />
+                <IgnoreDialog
+                  projectId={project.id}
+                  projectName={project.name}
+                  pkg={pkg.name}
+                  count={group.open}
+                />
               </li>
             ))}
           </ul>
@@ -136,7 +171,7 @@ export default async function PackagePage({ params }: PageProps<"/packages/[...n
       )}
 
       <section className="space-y-3">
-        <h2 className="font-medium">Where it is used</h2>
+        <h2 className="font-display text-xl font-bold tracking-tight">Where it is used</h2>
         <div className="overflow-x-auto rounded-md border">
           <Table>
             <TableHeader>
@@ -155,8 +190,12 @@ export default async function PackagePage({ params }: PageProps<"/packages/[...n
                   <TableRow key={`${u.project.id}-${u.version}`} className="relative">
                     <TableCell>
                       <Link
-                        href={`/projects/${u.project.slug}?tab=packages`}
-                        className="font-medium after:absolute after:inset-0"
+                        href={
+                          u.severity
+                            ? projectPackageHref(u.project.slug, pkg.name)
+                            : `/projects/${u.project.slug}?tab=packages`
+                        }
+                        className="font-medium outline-none after:absolute after:inset-0 focus-visible:after:ring-3 focus-visible:after:ring-ring focus-visible:after:ring-inset"
                       >
                         {u.project.name}
                       </Link>
@@ -206,6 +245,33 @@ export default async function PackagePage({ params }: PageProps<"/packages/[...n
           </Table>
         </div>
       </section>
+
+      {pkg.advisories.length > 0 && (
+        <section className="space-y-3" aria-labelledby="advisories">
+          <h2 id="advisories" className="flex flex-wrap items-baseline gap-x-3">
+            <span className="font-display text-xl font-bold tracking-tight">Advisories</span>
+            <span className="text-sm text-muted-foreground">{pkg.advisories.length}</span>
+          </h2>
+          <ul className="divide-y rounded-md border">
+            {pkg.advisories.slice(0, SHOWN).map((a) => (
+              <Advisory key={a.osvId} advisory={a} />
+            ))}
+          </ul>
+          {pkg.advisories.length > SHOWN && (
+            <details className="group space-y-3">
+              <summary className="cursor-pointer text-sm text-muted-foreground select-none hover:text-foreground pointer-coarse:py-2">
+                <span className="group-open:hidden">{pkg.advisories.length - SHOWN} more</span>
+                <span className="hidden group-open:inline">Fewer</span>
+              </summary>
+              <ul className="divide-y rounded-md border">
+                {pkg.advisories.slice(SHOWN).map((a) => (
+                  <Advisory key={a.osvId} advisory={a} />
+                ))}
+              </ul>
+            </details>
+          )}
+        </section>
+      )}
     </div>
   );
 }

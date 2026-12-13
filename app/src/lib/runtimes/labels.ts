@@ -48,6 +48,25 @@ export function pinLine(runtime: string, version: string, os: string): string | 
   return pin ? `FROM ${pin} AS ${pinStage(runtime)}` : null;
 }
 
+/** Stands for the part of the user's own image tag that Observator cannot know. */
+export const SUFFIX_PLACEHOLDER = "<-suffix>";
+
+/**
+ * pinLine for a code block to paste from. A Go build stage never reports its variant, so its tag
+ * gets a marked gap: pasted unchanged it fails, instead of quietly switching the base image.
+ */
+export function pinSnippet(runtime: string, version: string, os: string): string | null {
+  const pin = pinFor(runtime, version, os);
+  if (!pin) return null;
+  return `FROM ${pin}${runtime === "go" ? SUFFIX_PLACEHOLDER : ""} AS ${pinStage(runtime)}`;
+}
+
+/** What to do with the marked gap in pinSnippet, or null when there is none. */
+export const pinHint = (runtime: string): string | null =>
+  runtime === "go"
+    ? `Replace ${SUFFIX_PLACEHOLDER} with the one your tag has, such as -alpine or -bookworm, or remove it.`
+    : null;
+
 /**
  * What to do for a runtime security update, as a phrase: "pin node:22.23.4-alpine". Go is
  * compiled into the program, so it is pinned where the program is built; a downloaded release
