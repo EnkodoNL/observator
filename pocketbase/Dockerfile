@@ -2,12 +2,12 @@
 # Minimal PocketBase image for Observator. PocketBase has no official image.
 FROM alpine:3.24.3
 
-ARG PB_VERSION=0.42.3
+ARG PB_VERSION=0.43.2
 # PocketBase left GitHub in v0.41.0. Releases and their checksums.txt are at
 # <base>/v<version>/; a new version needs both checksums from that file.
 ARG PB_DOWNLOAD_BASE=https://ganigeorgiev.com/meta/pocketbase/pocketbase/download
-ARG PB_SHA256_AMD64=89b1ded352404c648dd92c2d884fc8ff7858138697cb1ccb52722ccaa0bbd2a9
-ARG PB_SHA256_ARM64=f2af25259c5565e856aac5907a8fd9a7ce01d18375ac70b18121c9d41fd56dbe
+ARG PB_SHA256_AMD64=ad75acc4f76c442cc9e3dea5ba412df7cf913736ce84c9daa88034742729c3fc
+ARG PB_SHA256_ARM64=ea2bb27b116a6a7b3189ade3c1f1e1e02112bd34d22f60835d9e9300fa6b3301
 ARG TARGETARCH
 
 RUN apk add --no-cache ca-certificates \
